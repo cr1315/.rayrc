@@ -65,6 +65,9 @@ __rayrc_delegate_entry() {
     ## for packages
     local __rayrc_package
 
+    ## uninstall does not filter, but the facade assigns it (same as uninstall.zsh)
+    local __rayrc_install_filter=()
+
     ## each core file adds the functions it defines; unset below, after this function
     __rayrc_core_fns=()
     source "${__rayrc_main_dir}/core/logger.sh"

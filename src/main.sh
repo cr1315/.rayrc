@@ -50,6 +50,10 @@ __rayrc_delegate_entry() {
     ## for packages
     local __rayrc_package
 
+    ## main does not filter, but the facade assigns it: declare it so it does not leak
+    ## into the user's shell (same as main.zsh)
+    local __rayrc_install_filter=()
+
     ## each core file adds the functions it defines; unset below, after this function
     __rayrc_core_fns=()
     source "${__rayrc_main_dir}/core/logger.sh"
