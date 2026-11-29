@@ -5,11 +5,13 @@
 # - determine which shell is being used
 # - call the corresponding uninstall script if necessary
 # - delete .rayrc-created directories
+#
+# The shell is told by its own version variable, not by `ps` (see ./install).
 
 
-if [[ $(ps -o args= -p "$$") == *"zsh"* ]]; then
+if [[ -n "${ZSH_VERSION-}" ]]; then
     source "${0:A:h}/src/uninstall.zsh" "$@"
-elif [[ $(ps -o args= -p "$$") == *"bash"* ]]; then
+elif [[ -n "${BASH_VERSION-}" ]]; then
     # __rayrc_root_dir="$(cd -- "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -P)"
     # echo "__rayrc_root_dir: ${__rayrc_root_dir}"
     source "$(cd -- "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -P)/src/uninstall.sh" "$@"
