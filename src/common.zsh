@@ -54,6 +54,49 @@ __rayrc_github_downloader() {
     return 0
 }
 
+## __rayrc_cqi_downloader <crate> <target> <file>
+##
+## cargo-quickinstall（cargo-bins/cargo-quickinstall）がビルドして置いている <crate> の
+## <target> 向け tarball を <file> に落とす。上流が出していない target（macOS の eza など）向け。
+##   - 版は cqi 自身の tag（<crate>-<x.y.z>）から決める。上流の latest を使うと、cqi のビルドが
+##     追いつくまで（10 日ほど）404 になる。cqi の releases/latest は repo 全体の最新なので使えない
+##   - tag の一覧は git ls-remote で取る（protocol v2 の ref-prefix で server 側が絞る。
+##     GitHub API の rate limit に当たらない。git は 00_bin が入れている）
+##   - tag があっても <target> の asset が無いことがある（eza-0.18.24 など）ので、新しい版から順に最大 5 つ試す
+##   - 並べ替えは sort -V ではなく数値の 3 キーで行う（BSD / GNU の差を避ける）
+## bash / zsh の両方で同じ本文が動く（common.sh にも同じものを置いている）。
+__rayrc_cqi_downloader() {
+    local crate="$1"
+    local target="$2"
+    local file="$3"
+    local repo="https://github.com/cargo-bins/cargo-quickinstall"
+
+    local versions ver
+    local tries=0
+    versions="$(GIT_TERMINAL_PROMPT=0 git -c protocol.version=2 \
+        ls-remote --tags --refs "${repo}" "refs/tags/${crate}-*" 2>/dev/null |
+        sed -n -E "s#^.*refs/tags/${crate}-([0-9]+\.[0-9]+\.[0-9]+)\$#\1#p" |
+        sort -t. -k1,1nr -k2,2nr -k3,3nr)"
+    if [[ -z "${versions}" ]]; then
+        __rayrc_log_warn "no ${crate} release found in cargo-quickinstall"
+        return 8
+    fi
+
+    while IFS= read -r ver; do
+        tries=$((tries + 1))
+        [[ "${tries}" -le 5 ]] || break
+        rm -f "${file}"
+        if curl -fsL "${repo}/releases/download/${crate}-${ver}/${crate}-${ver}-${target}.tar.gz" \
+            --create-dirs -o "${file}"; then
+            return 0
+        fi
+    done <<<"${versions}"
+
+    rm -f "${file}"
+    __rayrc_log_warn "no ${crate} build for ${target} in cargo-quickinstall"
+    return 8
+}
+
 ## __rayrc_install_binary <file> <pattern>[=<name>] [<pattern>[=<name>]...]
 ##
 ## ダウンロードした <file> からバイナリを取り出して ${__rayrc_bin_dir}/<name> に置き、<file> は消す。
@@ -228,6 +271,29 @@ source "${__rayrc_main_dir}/logger.zsh"
 # Facade
 #
 ######################################################################
+# __rayrc_list_modules <dir> <phase>
+#
+# <dir> の子のうち、<phase>.zsh があり disabled が無いものの名前を、並び順に配列 reply へ入れる。
+# 子の中へは降りない（降りるかどうかは、子の <phase>.zsh が facade を呼ぶか＝delegate かで決まる）。
+# facade と install --fzf の候補作りが、この同じ規則を使う。
+# bash 版は 1 行 1 つで出力するが、zsh は $(...) の fork を避けて reply で返す
+# （main.zsh はシェルの起動ごとに facade を回すので）。呼び出し側は、すぐに自分の local へ写すこと。
+__rayrc_list_modules() {
+    local dir="$1"
+    local script_name="$2.zsh"
+
+    local _name_dir
+    reply=()
+    ## (N/): ディレクトリのみ・該当なしなら空。並びは名前順（bash 側の `ls -1` と同じ）
+    for _name_dir in "${dir}"/*(N/); do
+        if [[ -f "${_name_dir}/${script_name}" &&
+              ! -f "${_name_dir}/disabled" ]]; then
+            reply+=("${_name_dir:t}")
+        fi
+    done
+}
+
+######################################################################
 # __rayrc_source_facade <mode>
 #
 # mode: install | uninstall | main → sources <mode>.zsh in each module
@@ -247,38 +313,37 @@ __rayrc_source_facade() {
     local saved_package="${__rayrc_package}"
 
     ## ループ内で local を再宣言すると、zsh は既存の値を表示してしまうので先に宣言する
-    local _pkg_dir
     local _pkg
     local _token
+    local -a _pkgs
     local -a _saved_filter
+    local -a reply
 
-    ## (N/): ディレクトリのみ・該当なしなら空。並びは名前順（bash 側の `ls -1` と同じ）
-    for _pkg_dir in "${scan_dir}"/*(N/); do
-        _pkg="${_pkg_dir:t}"
-        if [[ -f "${_pkg_dir}/${script_name}" &&
-              ! -f "${_pkg_dir}/disabled" ]]; then
+    ## reply（この関数の local。dynamic scoping で __rayrc_list_modules が書く）は
+    ## 子の facade も使うので、ループの前に自分の local へ写す
+    __rayrc_list_modules "${scan_dir}" "${mode}"
+    _pkgs=("${reply[@]}")
+    for _pkg in "${_pkgs[@]}"; do
+        ## 毎イテレーション親の状態にリセット（兄弟モジュール間の汚染防止）
+        __rayrc_ctl_dir="${saved_ctl_dir}"
+        __rayrc_data_dir="${saved_data_dir}"
+        __rayrc_package="${_pkg}"
 
-            ## 毎イテレーション親の状態にリセット（兄弟モジュール間の汚染防止）
-            __rayrc_ctl_dir="${saved_ctl_dir}"
-            __rayrc_data_dir="${saved_data_dir}"
-            __rayrc_package="${_pkg}"
-
-            _saved_filter=("${__rayrc_install_filter[@]}")
-            if [[ "${#__rayrc_install_filter[@]}" -gt 0 ]]; then
-                _token="${__rayrc_install_filter[1]}"
-                if [[ "${_token}" != "*" && "${_pkg}" != *"${_token}"* ]]; then
-                    continue
-                fi
-                __rayrc_install_filter=("${(@)__rayrc_install_filter[2,-1]}")
+        _saved_filter=("${__rayrc_install_filter[@]}")
+        if [[ "${#__rayrc_install_filter[@]}" -gt 0 ]]; then
+            _token="${__rayrc_install_filter[1]}"
+            if [[ "${_token}" != "*" && "${_pkg}" != *"${_token}"* ]]; then
+                continue
             fi
-
-            if [[ "${mode}" == "install" ]]; then
-                __rayrc_log_info "setting up for ${_pkg:3}.."
-            fi
-
-            source "${_pkg_dir}/${script_name}"
-            __rayrc_install_filter=("${_saved_filter[@]}")
+            __rayrc_install_filter=("${(@)__rayrc_install_filter[2,-1]}")
         fi
+
+        if [[ "${mode}" == "install" ]]; then
+            __rayrc_log_info "setting up for ${_pkg:3}.."
+        fi
+
+        source "${scan_dir}/${_pkg}/${script_name}"
+        __rayrc_install_filter=("${_saved_filter[@]}")
     done
 
     ## restore caller state（呼び出し元モジュールの変数を復元）
@@ -292,8 +357,11 @@ __rayrc_source_facade() {
 # parameters
 #
 ######################################################################
-# Parses --filter a,b,c from __rayrc_prms and populates __rayrc_install_filter.
-# __rayrc_install_filter must be declared (local) in the caller's scope.
+# Parses __rayrc_prms:
+#   --filter a,b,c → __rayrc_install_filter=(a b c)
+#   --fzf          → __rayrc_install_fzf=true (the filter is picked with fzf; see src/install.zsh)
+# __rayrc_install_filter / __rayrc_install_fzf must be declared (local) in the caller's scope.
+# Returns 8 when both are given.
 __rayrc_parse_args() {
     local i
     for ((i = 1; i <= ${#__rayrc_prms[@]}; i++)); do
@@ -302,8 +370,16 @@ __rayrc_parse_args() {
             i=$((i + 1))
             __rayrc_install_filter=("${(@s:,:)__rayrc_prms[$i]}")
             ;;
+        --fzf)
+            __rayrc_install_fzf=true
+            ;;
         esac
     done
+
+    if [[ "${__rayrc_install_fzf}" == true && "${#__rayrc_install_filter[@]}" -gt 0 ]]; then
+        __rayrc_log_warn "--fzf and --filter cannot be used together"
+        return 8
+    fi
 }
 
 ######################################################################
