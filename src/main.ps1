@@ -19,6 +19,9 @@
 $__rayrc_main_dir = $PSScriptRoot
 $__rayrc_libs_dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'libs'
 $__rayrc_bin_dir  = Join-Path $__rayrc_libs_dir 'bin'
+if (-not (Test-Path -LiteralPath $__rayrc_bin_dir)) {
+    New-Item -ItemType Directory -Force -Path $__rayrc_bin_dir | Out-Null
+}
 
 ## facade の状態（bash の __rayrc_delegate_entry の local と同じ役割）
 $__rayrc_ctl_dir  = $__rayrc_main_dir
