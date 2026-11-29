@@ -1,57 +1,95 @@
-name: on-click installation check
-on: [push, pull_request, workflow_dispatch]
+name: install check
+
+## Each job installs rayrc into a fresh environment and runs .ci/install_check.sh,
+## which judges the whole life cycle in one go: install / interactive shell /
+## install again (idempotency) / uninstall.
+##
+## Environments:
+##   container  minimal distro images as root: nothing preinstalled hides a missing
+##              prerequisite (00_bootstrap/00_prereq resolves them with the pm)
+##   vm         the hosted runners as they are: a non-root user with password-less
+##              sudo (Linux), and zsh on macOS (the dialect's real platform)
+## arm64 (Graviton) runs on ubuntu-24.04-arm. All of these are standard runners,
+## free for a public repository.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  env_check:
+  container:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    container: ${{ matrix.image }}
     strategy:
       fail-fast: false
       matrix:
-        #
-        # maybe windows some time later
-        os: [ubuntu-22.04]
-    runs-on: ${{ matrix.os }}
-
+        include:
+          - name: debian / bash / x86_64
+            runner: ubuntu-24.04
+            image: python:3.13
+            shell: bash
+          - name: debian / bash / arm64
+            runner: ubuntu-24.04-arm
+            image: python:3.13
+            shell: bash
+          - name: debian / zsh / x86_64
+            runner: ubuntu-24.04
+            image: python:3.13
+            shell: zsh
+            ## the shell under test, not a prerequisite of rayrc
+            setup: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq zsh
+          - name: amazonlinux 2023 / bash / x86_64
+            runner: ubuntu-24.04
+            image: amazonlinux:2023
+            shell: bash
+            ## actions/checkout falls back to a tarball without git and needs tar / gzip
+            ## to extract it; rayrc's prereq resolves the rest (git, unzip, ...)
+            setup: dnf install -y -q tar gzip
+          - name: amazonlinux 2023 / bash / arm64
+            runner: ubuntu-24.04-arm
+            image: amazonlinux:2023
+            shell: bash
+            setup: dnf install -y -q tar gzip
     steps:
-      - name: checkout
-        uses: actions/checkout@v3
+      - name: setup
+        if: matrix.setup != ''
+        run: ${{ matrix.setup }}
+        shell: bash
 
-      ######################################################################
-      # macos
-      ######################################################################
-      - name: install zsh, not really need
-        if: matrix.os == 'macos-11'
-        run: |
-          # brew install curl git zsh
-          if ! command -v zsh >& /dev/null; then
-            brew install zsh
-          fi
-          # sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+      - uses: actions/checkout@v5
 
-          echo "##### pwd #####"
-          pwd
-          echo "##### ls -ahl #####"
-          ls -ahl
+      - name: install check
+        run: .ci/install_check.sh ${{ matrix.shell }}
+        shell: bash
 
-      - name: ./install for macos
-        if: matrix.os == 'macos-11'
-        run: |
-          zsh ./install
+  vm:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu vm (non-root) / bash / x86_64
+            runner: ubuntu-24.04
+            shell: bash
+          - name: macos / zsh / arm64
+            runner: macos-15
+            shell: zsh
+    steps:
+      - uses: actions/checkout@v5
 
-      ######################################################################
-      # linux
-      ######################################################################
-      - name: show some variables for linux
-        if: matrix.os == 'ubuntu-20.04'
-        run: |
-          echo "##### pwd #####"
-          pwd
-          echo "##### ls -ahl #####"
-          ls -ahl
-          echo "##### whoami #####"
-          whoami
-          echo "\$HOME: $HOME"
-
-      - name: source ./install for linux
-        if: matrix.os == 'ubuntu-20.04'
-        run: |
-          source ./install
-          # exec bash
+      - name: install check
+        run: .ci/install_check.sh ${{ matrix.shell }}
+        shell: bash

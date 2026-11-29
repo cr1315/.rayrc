@@ -24,7 +24,7 @@ source ./install --fzf
 source ./uninstall
 ```
 
-CI runs on push/PR via `.github/workflows/successful-install-on-every-platform.yml` (currently ubuntu-22.04). There is also a Docker-based tester in `test/docker_bash_tester/`.
+CI (`.github/workflows/successful-install-on-every-platform.yml`; push to main, PR, manual) runs `.ci/install_check.sh <bash|zsh>` once per environment: Debian and Amazon Linux 2023 containers as root (x86_64 and arm64), the ubuntu runner as a non-root user with sudo, and zsh on macOS. One run covers the life cycle: install (exit status, unexpected warn / stderr), an interactive shell (unexpected stderr, every `libs/bin` entry first on PATH, smoke `--version`), install again (still one managed block), uninstall. The expected noise (allowlists) is at the top of the script.
 
 ### Docker Testing (clean environment)
 
@@ -36,6 +36,9 @@ docker run --rm -v "$PWD":/work:ro rayrc-test bash -c "cp -a /work /root/.rayrc 
 
 # runtime state (aliases / functions / env / key bindings), normalized for diffing
 .ci/snapshot.sh bash /tmp/snap_bash   # or: zsh
+
+# CI's pass / fail check (destructive: it uninstalls at the end, so only in a container)
+docker run --rm -e RAYRC_CHECK_DISPOSABLE=1 -v "$PWD":/work:ro rayrc-test bash /work/.ci/install_check.sh bash /work
 ```
 
 Note: Consecutive runs may hit GitHub rate limits (installs download releases from GitHub).
