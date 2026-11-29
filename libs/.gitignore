@@ -1,1 +1,6 @@
 bin
+
+## clones left on hosts installed before the data plane moved to libs/viewer/{fzf,git};
+## git pull does not remove them, and `git add -A` would commit them as gitlinks again
+/fzf/fzf
+/git/gitstatus

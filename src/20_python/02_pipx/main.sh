@@ -6,7 +6,8 @@ __rayrc_main() {
     __rayrc_module_common_setup
 
     local pipx_full_path
-    pipx_full_path="$(realpath "$(which pipx)")"
+    ## `type -P`, not `which`: minimal images (amazonlinux) have no which
+    pipx_full_path="$(realpath "$(type -P pipx)")"
 
     export PIPX_HOME="${__rayrc_data_dir}/run"
     export PIPX_BIN_DIR="${__rayrc_bin_dir}"

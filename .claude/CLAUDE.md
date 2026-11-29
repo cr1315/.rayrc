@@ -24,7 +24,7 @@ source ./install --fzf
 source ./uninstall
 ```
 
-CI runs on push/PR via `.github/workflows/successful-install-on-every-platform.yml` (currently ubuntu-22.04). There is also a Docker-based tester in `test/docker_bash_tester/`.
+CI (`.github/workflows/successful-install-on-every-platform.yml`; push to main, PR, manual) runs `.ci/install_check.sh <bash|zsh>` once per environment: Debian and Amazon Linux 2023 containers as root (x86_64 and arm64), the ubuntu runner as a non-root user with sudo, and zsh on macOS. One run covers the life cycle: install (exit status, unexpected warn / stderr), an interactive shell (unexpected stderr, every `libs/bin` entry first on PATH, smoke `--version`), install again (still one managed block), uninstall. The expected noise (allowlists) is at the top of the script. rayrc uses no git submodules: the `no-gitlink` job fails on any gitlink (mode 160000), which is always a leftover clone committed by `git add -A`; untrack it (`git rm --cached`) and ignore its path.
 
 ### Docker Testing (clean environment)
 
@@ -36,6 +36,9 @@ docker run --rm -v "$PWD":/work:ro rayrc-test bash -c "cp -a /work /root/.rayrc 
 
 # runtime state (aliases / functions / env / key bindings), normalized for diffing
 .ci/snapshot.sh bash /tmp/snap_bash   # or: zsh
+
+# CI's pass / fail check (destructive: it uninstalls at the end, so only in a container)
+docker run --rm -e RAYRC_CHECK_DISPOSABLE=1 -v "$PWD":/work:ro rayrc-test bash /work/.ci/install_check.sh bash /work
 ```
 
 Note: Consecutive runs may hit GitHub rate limits (installs download releases from GitHub).
@@ -65,7 +68,7 @@ Move or renumber a module with `.ci/mv_util.sh --from <module> --to <module>` (m
 
 The top-level `install` and `uninstall` scripts detect whether bash or zsh is running, then delegate to `src/install.sh` or `src/install.zsh` (and the `uninstall` counterparts). They register `main.sh` / `main.zsh` in `~/.bashrc` / `~/.zshrc` as a marker-delimited managed block. On Windows, `install.ps1` delegates to `src/install.ps1`, which runs each module's `install.ps1` through the same facade (`-Filter text,bat` = bash `--filter`, `-Fzf` = bash `--fzf`) and then registers `main.ps1` in `$PROFILE` the same way.
 
-Module system details, key internal functions, and bash conventions are in `.claude/rules/bash.md` (auto-loaded when editing `src/**`). zsh follows the same conventions with `<phase>.zsh` and its own core (`src/core/*.zsh`); zsh is currently used on macOS only, and its `install.zsh` acquires tools the same way as bash (GitHub releases / official installers / cargo-quickinstall; rayrc does not use brew). The prerequisite tools (git curl grep tar gzip unzip) are listed in `src/00_bootstrap/00_prereq/install.{sh,zsh}` and resolved by `__rayrc_require` (system pm as root or with password-less `sudo -n`; otherwise it prints the command to run; on macOS there is no pm, so it only tells what to install). bash and zsh never share one `libs/bin` in practice (Linux hosts run bash, the Mac runs zsh). PowerShell acquires tools via Scoop (left to Scoop's own management; Scoop itself is installed by `00_bootstrap/00_prereq/install.ps1`), except uv / pnpm / claude, which use their official installers into the data plane.
+Module system details, key internal functions, and bash conventions are in `.claude/rules/bash.md` (auto-loaded when editing `src/**`). zsh follows the same conventions with `<phase>.zsh` and its own core (`src/core/*.zsh`); zsh is currently used on macOS only, and its `install.zsh` acquires tools the same way as bash (GitHub releases / official installers / cargo-quickinstall; rayrc does not use brew). The prerequisite tools (git curl grep tar gzip find unzip) are listed in `src/00_bootstrap/00_prereq/install.{sh,zsh}` and resolved by `__rayrc_require` (system pm as root or with password-less `sudo -n`; otherwise it prints the command to run; on macOS there is no pm, so it only tells what to install). bash and zsh never share one `libs/bin` in practice (Linux hosts run bash, the Mac runs zsh). PowerShell acquires tools via Scoop (left to Scoop's own management; Scoop itself is installed by `00_bootstrap/00_prereq/install.ps1`), except uv / pnpm / claude, which use their official installers into the data plane.
 
 ### OS Support
 
