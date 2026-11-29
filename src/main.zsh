@@ -60,6 +60,7 @@ __rayrc_delegate_entry() {
     local __rayrc_facts_os_distribution
     local __rayrc_package_manager
     local __rayrc_pm_update_repo
+    local __rayrc_pm_install
 
     __rayrc_determine_os_type
     __rayrc_determin_os_distribution

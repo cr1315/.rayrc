@@ -1,38 +1,19 @@
 #!/usr/bin/env zsh
 
+## What rayrc's install needs on this dialect, in one place (same list as install.sh;
+## on macOS all of them but git ship with the OS, and git comes with the Command Line Tools):
+##   curl          fetch releases and official installers (core/installer.zsh)
+##   tar / gzip    extract the .tar.gz assets (__rayrc_install_binary)
+##   git           __rayrc_cqi_downloader (git ls-remote), 10_viewer/20_git (gitstatus)
+##   grep          everywhere
+##   unzip         20_nodejs/10_fnm (its official installer unzips the release)
+## __rayrc_require (core/installer.zsh) installs what is missing with the system pm,
+## or prints the command to run when it cannot (no pm, no root, no password-less sudo).
+## Not run with --filter unless the filter picks it (`--filter bootstrap`).
 __rayrc_install() {
     __rayrc_module_common_setup
 
-    ## OS / distribution not detected: in zsh, `${=empty} >&/dev/null` runs $NULLCMD (cat) and hangs
-    if [[ -z "${__rayrc_package_manager}" ]]; then
-        __rayrc_log_warn "no package manager detected, skipping ${__rayrc_package:3}.."
-        return 8
-    fi
-
-    #
-    # we need git, curl, etc A.S.A.P.
-    if ! command -v git >&/dev/null ||
-       ! command -v curl >&/dev/null ||
-       ! command -v grep >&/dev/null ||
-       ! command -v tar >&/dev/null; then
-
-        ${=__rayrc_pm_update_repo} >&/dev/null
-    fi
-    if ! command -v git >&/dev/null; then
-        ${=__rayrc_package_manager} install -y git >&/dev/null
-    fi
-    if ! command -v curl >&/dev/null; then
-        ${=__rayrc_package_manager} install -y curl >&/dev/null
-    fi
-    if ! command -v grep >&/dev/null; then
-        ${=__rayrc_package_manager} install -y grep >&/dev/null
-    fi
-    if ! command -v tar >&/dev/null; then
-        ${=__rayrc_package_manager} install -y tar >&/dev/null
-    fi
-    if [[ "$__rayrc_package_manager" == "apk" ]]; then
-        ${=__rayrc_package_manager} add tar >&/dev/null
-    fi
+    __rayrc_require git curl grep tar gzip unzip || return 8
 }
 
 __rayrc_install

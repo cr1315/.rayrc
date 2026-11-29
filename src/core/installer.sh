@@ -165,6 +165,71 @@ __rayrc_place_binary() {
     }
 }
 
+## __rayrc_require <cmd>[=<pkg>] [<cmd>[=<pkg>]...]
+##
+## 前提のコマンドがそろっていなければ、system の pm で入れる（00_bootstrap/00_prereq が使う）。
+##   - そろっていれば何もしない（command -v を見るだけ。pm も sudo も呼ばない）
+##   - root なら直接、root でなければ `sudo -n true` が通るときだけ sudo を付けて入れる（パスワードは聞かない）
+##   - repo の更新（__rayrc_pm_update_repo）は、実際に入れるときだけ、1 回の呼び出しにつき 1 回
+##   - 入れられない（pm が無い・権限が無い・入れても見つからない）ときは、足りないものと
+##     実行すべきコマンドを出して 8 を返す
+## <pkg> はパッケージ名がコマンド名と違うときだけ書く（例: xz=xz-utils）。
+## pm の呼び方は core/detect.sh の facts（__rayrc_package_manager / __rayrc_pm_update_repo / __rayrc_pm_install）。
+## bash / zsh で同じ動き（zsh 版は ${=...} で語に分ける）。
+__rayrc_require() {
+    local spec
+    local -a missing=()
+    local -a pkgs=()
+    for spec in "$@"; do
+        command -v "${spec%%=*}" >/dev/null 2>&1 && continue
+        missing+=("${spec%%=*}")
+        pkgs+=("${spec#*=}")
+    done
+    [[ "${#missing[@]}" -eq 0 ]] && return 0
+
+    local sudo=""
+    local can=true
+    if [[ -z "${__rayrc_pm_install}" ]]; then
+        can=false
+    elif [[ "${EUID}" -ne 0 ]]; then
+        if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
+            sudo="sudo"
+        else
+            can=false
+        fi
+    fi
+
+    if ${can}; then
+        ${sudo} ${__rayrc_pm_update_repo} >&/dev/null
+        ${sudo} ${__rayrc_pm_install} "${pkgs[@]}" >&/dev/null
+
+        local -a still=()
+        for spec in "${missing[@]}"; do
+            command -v "${spec}" >/dev/null 2>&1 || still+=("${spec}")
+        done
+        if [[ "${#still[@]}" -eq 0 ]]; then
+            __rayrc_log_info "installed ${pkgs[*]} with ${__rayrc_package_manager}"
+            return 0
+        fi
+        missing=("${still[@]}")
+    fi
+
+    __rayrc_log_warn "missing: ${missing[*]}"
+    if [[ -n "${__rayrc_pm_install}" ]]; then
+        local prefix=""
+        [[ "${EUID}" -ne 0 ]] && prefix="sudo "
+        __rayrc_log_warn "install them, then run the install again:"
+        __rayrc_log_warn "    ${prefix}${__rayrc_pm_update_repo} && ${prefix}${__rayrc_pm_install} ${pkgs[*]}"
+    else
+        __rayrc_log_warn "no package manager is known for this OS: install them by hand, then run the install again"
+        if [[ "${__rayrc_facts_os_type}" == "macos" && " ${missing[*]} " == *" git "* ]]; then
+            __rayrc_log_warn "    (git on macOS: xcode-select --install)"
+        fi
+    fi
+    return 8
+}
+
 ## the entry unsets these at its end (src/{install,main,uninstall}.sh).
 ## __rayrc_github_downloader is left on purpose: it is handy on its own.
 __rayrc_core_fns+=(__rayrc_cqi_downloader __rayrc_install_binary __rayrc_place_binary)
+__rayrc_core_fns+=(__rayrc_require)
