@@ -1,6 +1,6 @@
 ﻿# uv は公式 installer で libs/bin に入れる（D3。bash / zsh と同じ）
 #   UV_INSTALL_DIR    : uv.exe / uvx.exe を libs/bin に平らに置く（uv self update は使えるまま）
-#   UV_NO_MODIFY_PATH : ユーザー環境変数の PATH を書き換えさせない（PATH は 00_bin/main.ps1 が持つ）
+#   UV_NO_MODIFY_PATH : ユーザー環境変数の PATH を書き換えさせない（PATH は 00_bootstrap/00_path/main.ps1 が持つ）
 # tool の venv と Python は data plane に置く。後続の 02_pipx などもこの env を使うので、install の間は残す
 # UV_MANAGED_PYTHON: Python は uv が管理するものだけを使う。venv は元の Python を指すだけなので、
 #   システムの Python に乗ると、その Python のアンインストールや更新で壊れる
