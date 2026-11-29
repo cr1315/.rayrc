@@ -29,7 +29,8 @@ param(
 # non-terminating errors continue. The loop stays at the script top level so that
 # the module scripts are dot-sourced into this script's scope (I8); everything
 # they define ends with this script, as `&` gives it its own scope.
-. "$PSScriptRoot/common.ps1"
+. "$PSScriptRoot/core/facade.ps1"
+. "$PSScriptRoot/core/installer.ps1"
 
 $__rayrc_main_dir = $PSScriptRoot
 $__rayrc_libs_dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'libs'

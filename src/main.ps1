@@ -13,7 +13,8 @@
 #     ロード時に値を確定させる（$env:... に入れる、.GetNewClosure() で閉じ込める）
 #   - Windows 専用の処理は $env:OS -eq 'Windows_NT' でガードする
 #     （$IsWindows は Windows PowerShell 5.1 では未定義）
-. "$PSScriptRoot/common.ps1"
+. "$PSScriptRoot/core/facade.ps1"
+. "$PSScriptRoot/core/installer.ps1"
 
 $__rayrc_main_dir = $PSScriptRoot
 $__rayrc_libs_dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'libs'
