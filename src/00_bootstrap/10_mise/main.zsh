@@ -5,7 +5,7 @@ command -v mise >/dev/null 2>&1 || { return; }
 __rayrc_main() {
     __rayrc_module_common_setup
 
-    ## everything mise writes stays in libs/net/mise (same as main.sh)
+    ## everything mise writes stays in libs/bootstrap/mise (same as main.sh)
     export MISE_DATA_DIR="${__rayrc_data_dir}/data"
     export MISE_CONFIG_DIR="${__rayrc_data_dir}/config"
     export MISE_GLOBAL_CONFIG_FILE="${MISE_CONFIG_DIR}/config.toml"

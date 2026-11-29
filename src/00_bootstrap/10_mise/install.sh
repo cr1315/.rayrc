@@ -2,7 +2,6 @@
 
 ## mise: polyglot tool version manager. For now only the binary is installed
 ## (the shell integration — activate / shims — comes when we decide how to use it).
-## It sits in 02_net only provisionally, to avoid a new top-level group.
 __rayrc_install() {
     __rayrc_module_common_setup
 

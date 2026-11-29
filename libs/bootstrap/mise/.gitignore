@@ -1,3 +1,3 @@
-# everything here is written by mise at run time (MISE_*_DIR in src/02_net/00_mise/main.*)
+# everything here is written by mise at run time (MISE_*_DIR in src/00_bootstrap/10_mise/main.*)
 *
 !.gitignore

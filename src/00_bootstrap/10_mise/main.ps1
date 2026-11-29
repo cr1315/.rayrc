@@ -1,4 +1,4 @@
-﻿# mise が書くものは、すべて libs\net\mise に置く（bash / zsh の main.sh と同じ）
+﻿# mise が書くものは、すべて libs\bootstrap\mise に置く（bash / zsh の main.sh と同じ）
 if (Get-Command mise -CommandType Application -ErrorAction SilentlyContinue) {
   $env:MISE_DATA_DIR           = Join-Path $__rayrc_data_dir 'data'
   $env:MISE_CONFIG_DIR         = Join-Path $__rayrc_data_dir 'config'
