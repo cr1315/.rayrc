@@ -70,7 +70,10 @@ __rayrc_delegate_entry() {
     ## uninstall では filter しないが、facade が代入するので宣言しておく
     local -a __rayrc_install_filter
 
-    source "${__rayrc_main_dir}/common.zsh"
+    source "${__rayrc_main_dir}/core/logger.zsh"
+    source "${__rayrc_main_dir}/core/facade.zsh"
+    source "${__rayrc_main_dir}/core/detect.zsh"
+    source "${__rayrc_main_dir}/core/installer.zsh"
 
     ## __rayrc_facts
     local __rayrc_facts_os_type

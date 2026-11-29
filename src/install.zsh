@@ -161,7 +161,10 @@ __rayrc_delegate_entry() {
     ## for packages
     local __rayrc_package
 
-    source "${__rayrc_main_dir}/common.zsh"
+    source "${__rayrc_main_dir}/core/logger.zsh"
+    source "${__rayrc_main_dir}/core/facade.zsh"
+    source "${__rayrc_main_dir}/core/detect.zsh"
+    source "${__rayrc_main_dir}/core/installer.zsh"
 
     __rayrc_cleanup_legacy_ctl
 

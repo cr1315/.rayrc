@@ -50,7 +50,10 @@ __rayrc_delegate_entry() {
     ## for packages
     local __rayrc_package
 
-    source "${__rayrc_main_dir}/common.sh"
+    source "${__rayrc_main_dir}/core/logger.sh"
+    source "${__rayrc_main_dir}/core/facade.sh"
+    source "${__rayrc_main_dir}/core/detect.sh"
+    source "${__rayrc_main_dir}/core/installer.sh"
 
     ## __rayrc_facts
     local __rayrc_facts_os_type
