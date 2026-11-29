@@ -7,9 +7,13 @@
 __rayrc_install() {
     __rayrc_module_common_setup
 
-    ## look at uv's venv, not at `http`: a brew httpie (macOS, before) must not count
-    if [[ ! -d "${UV_TOOL_DIR}/httpie" ]]; then
-        "${__rayrc_bin_dir}/uv" tool install --force --python 3.13 httpie >&/dev/null
+    ## same rule as pipx / poetry: look at the command in libs/bin (a brew httpie
+    ## elsewhere on PATH does not count), so a broken link is installed again
+    if [[ ! -x "${__rayrc_bin_dir}/http" ]]; then
+        "${__rayrc_bin_dir}/uv" tool install --force --python 3.13 httpie >&/dev/null || {
+            __rayrc_log_warn "failed to install httpie (uv tool install httpie)"
+            return 8
+        }
     fi
 }
 

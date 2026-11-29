@@ -10,7 +10,10 @@ __rayrc_install() {
 
     ## install pipx itself via uv tool (no hand-rolled venv)
     if [[ ! -x "${__rayrc_bin_dir}/pipx" ]]; then
-        "${__rayrc_bin_dir}/uv" tool install --force --python 3.13 pipx >&/dev/null
+        "${__rayrc_bin_dir}/uv" tool install --force --python 3.13 pipx >&/dev/null || {
+            __rayrc_log_warn "failed to install pipx (uv tool install pipx)"
+            return 8
+        }
     fi
 }
 

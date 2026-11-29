@@ -7,10 +7,13 @@
 __rayrc_install() {
     __rayrc_module_common_setup
 
-    ## look at uv's venv, not at `http`: older installs put the standalone binary from
-    ## packages.httpie.io (Linux) at libs/bin/http, which `--force` replaces
-    if [[ ! -d "${UV_TOOL_DIR}/httpie" ]]; then
-        "${__rayrc_bin_dir}/uv" tool install --force --python 3.13 httpie >&/dev/null
+    ## same rule as pipx / poetry: look at the command, so a broken link (the uv
+    ## venv moved or copied elsewhere) is installed again
+    if [[ ! -x "${__rayrc_bin_dir}/http" ]]; then
+        "${__rayrc_bin_dir}/uv" tool install --force --python 3.13 httpie >&/dev/null || {
+            __rayrc_log_warn "failed to install httpie (uv tool install httpie)"
+            return 8
+        }
     fi
 }
 
