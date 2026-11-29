@@ -9,14 +9,12 @@ __rayrc_determine_os_type() {
     elif [[ "$OSTYPE" == "darwin"* ]]; then
         __rayrc_facts_os_type="macos"
 
-        ## we do need brew to be installed
-        if ! command -v brew >&/dev/null; then
-            $(which bash) -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        fi
-
-        __rayrc_package_manager="brew"
-        __rayrc_pm_update_repo="brew update"
-        __rayrc_pm_install="brew install"
+        ## no package manager on macOS: rayrc does not use brew (its tools come from
+        ## GitHub releases / cargo-quickinstall), and detection must not install anything
+        ## (it runs on every shell start). __rayrc_require tells how to get what is missing.
+        __rayrc_package_manager=""
+        __rayrc_pm_update_repo=""
+        __rayrc_pm_install=""
     ## TODO: add logic for openWrt, etc..
     else
         echo ""
