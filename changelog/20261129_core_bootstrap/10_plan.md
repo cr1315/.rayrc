@@ -86,7 +86,18 @@ P1〜P6 では振る舞いを変えない（P6 で変わるのはパスだけ）
 | archlinux / root | `pacman -Sy --noconfirm` → `pacman -S --needed --noconfirm git unzip` | pm を呼ばない |
 | zsh / debian-slim / root | 入れた | 何もしない |
 
-### 検証で分かったこと（この Epic では直していない）
+## 5. 追加（2026-11-29、P9 のあと）
+
+| # | commit | 内容 | 結果 |
+|---|--------|------|------|
+| A1 | `fix:` | `install` / `uninstall` の shell の判定を `ps` から `$ZSH_VERSION` / `$BASH_VERSION` に変える（下の 2） | verified: `ps` の無い debian-slim で bash / zsh の install と uninstall が通る。`sh`（dash）は今までどおり未対応。python:3.13 の snapshot は不変 |
+| A2 | `refactor(move)` | `09_terminal` → `18_gui`、`05_editor/10_vscode` → `18_gui/10_vscode`。空になった `05_editor` を消す（GUI アプリの設定を `libs/gui/` に集める。niri は `70_niri` のまま） | verified: ps1 の install の並びだけが変わる |
+| A3 | `fix(python)` | httpie の「入れ済み」の判定を、他の 4 つと同じ「コマンドが実行できるか」にそろえる（venv があってもリンクが切れていれば入れ直す。11/28 より前の単体の `http` からの入れ替えはやめる）。uv tool の 5 つすべてで、失敗したら警告して `return 8`（ps1 は警告だけ） | verified: 失敗する偽の uv で 5 つとも警告が出る |
+| A4 | `fix:` | bash の main / uninstall で `__rayrc_install_filter` を local にする（下の 3） | verified: main のあとに残る `__rayrc_*` の変数が 0 |
+| A5 | `test(ci)` | `.ci/snapshot.sh` は、git が扱うファイル（追跡 + ignore されていない新しいもの）だけをコンテナに渡す（下の 1） | 下の snapshot |
+| A6 | `feat(iterm2)` | `18_gui/10_iterm2/install.zsh`（macOS、iTerm2 があるときだけ）。設定の読み込み先を `libs/gui/iterm2/config` にし、変更は自動で保存させる（`PrefsCustomFolder` / `LoadPrefsFromCustomFolder` / `NoSyncNeverRemindPrefsChangesLostForFile(_selection)=2`。キーは iTerm2 のソースで確かめた）。切り替える前の設定は `defaults export` で `~/.local/rayrc/backup/gui/iterm2/` に退避する。退避先は core の `__rayrc_backup_dir`（今後ほかの退避もここに寄せる） | verified（偽の `defaults`、Linux の zsh）: 1 回目に退避 + 4 つのキー、2 回目は何もしない、iTerm2 を起動したことが無ければ退避しない、macOS 以外は何もしない。**Mac 実機は untested** |
+
+### 検証で分かったこと（1・2・3 は 5 の追加で直した）
 
 1. `.ci/snapshot.sh` は作業ツリーを ignored な `libs/` ごとコンテナにコピーする。このホストの `libs/bin/http` は `/home/ray/.rayrc/...` への絶対パスの symlink なので、コンテナ（`/root/.rayrc`）ではリンク切れになり、`HTTPIE_CONFIG_DIR` が出ないなどの違いが出た。比べるときは、追跡ファイルだけを書き出した木で snapshot を取る（CLAUDE.md に書いた）
 2. **トップの `install` は `ps` に依存している**（`ps -o args= -p $$` で shell を判定する）。`debian:bookworm-slim` と `amazonlinux:2023` のコンテナには `ps` が無く、「not supported SHELL」で何も始まらない（verified）。bootstrap より手前なので、00_prereq では救えない。`$BASH_VERSION` / `$ZSH_VERSION` で判定すれば `ps` は要らない（inferred）
