@@ -18,11 +18,12 @@ Modules are directories under `src/` with a numbered prefix that controls load o
 | `06_` | File search tools: find, list, disk usage (group) | `06_filesearch` (eza, fd, gdu, navi, rg, stu) |
 | `08_` | Shell itself: prompt, aliases, env, sudo (group) | `08_shell` (common, sudo) |
 | `10_` | Interactive UI: fuzzy finder, prompt, history, file manager, multiplexer (group) | `10_viewer` (fzf, git, atuin, yazi, lf, tmux) |
+| `18_` | Desktop GUI apps: at least their settings live in `libs/gui/` (group) | `18_gui` (iterm2, vscode, windows_terminal) |
 | `20_`+ | Language/platform tools | `20_python`, `20_nodejs` |
 | `40_`–`63_` | Infrastructure tools | `40_docker`, `60_iac` |
 | `80_`–`90_` | Misc/specialized | `80_hulft`, `90_misc` |
 
-`02`, odd numbers (`01`, `03`, `05`, `07`, `09`) and `11`–`19` are left free for future groups. Group names must not collide under `--filter` substring matching with any other top-level name.
+`02`, odd numbers (`01`, `03`, `05`, `07`, `09`) and `11`–`17` / `19` are left free for future groups. Group names must not collide under `--filter` substring matching with any other top-level name.
 
 Each module can contain:
 - **`install.sh`** — one-time setup. Only runs during `source ./install`.
@@ -82,6 +83,7 @@ Some `libs/` subdirs contain tracked config files (e.g. `libs/text/bat/config/`,
   - `__rayrc_cqi_downloader <crate> <target> <file>` — downloads cargo-quickinstall's build of a crate, for targets upstream ships no binary for (macOS eza / navi). The version comes from cqi's own tags (`git ls-remote`, no API rate limit), newest first, so a lagging cqi build never 404s
   - `__rayrc_install_binary <file> <pattern>[=<name>]...` — extracts a downloaded asset (or takes a raw binary) and places the binaries into `libs/bin/`
   - `__rayrc_require <cmd>[=<pkg>]...` — installs missing prerequisite commands with the system pm: nothing when all are there; as root directly, otherwise only when `sudo -n true` passes; else prints what is missing and the command to run, and returns 8. Used by `00_bootstrap/00_prereq` only (the prerequisites are listed there, per dialect)
+  - `__rayrc_backup_dir` — creates and prints `~/.local/rayrc/backup/<data path>/` (e.g. `gui/iterm2`): where a module keeps the user's settings it is about to replace. New backups go here (the older `<path>_rayrc_bkup_<ts>` ones in claude / vim are to be moved here later)
 
 ## Binary Acquisition Strategy (priority order)
 

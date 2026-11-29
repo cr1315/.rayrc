@@ -222,7 +222,21 @@ __rayrc_require() {
     return 8
 }
 
+## __rayrc_backup_dir
+##
+## このモジュールの退避先 ~/.local/rayrc/backup/<data path>/（例: gui/iterm2）を作り、そのパスを出す。
+## rayrc が上書きする前のユーザーの設定は、すべてここへ寄せる（モジュールごとに分かれる）。
+## 同じ本文が core/installer.sh にもある。
+__rayrc_backup_dir() {
+    local dir="${HOME}/.local/rayrc/backup/${__rayrc_data_dir#"${__rayrc_libs_dir}/"}"
+    mkdir -p "${dir}" || {
+        __rayrc_log_warn "failed to create the backup dir ${dir}"
+        return 8
+    }
+    printf '%s\n' "${dir}"
+}
+
 ## the entry unsets these at its end (src/{install,main,uninstall}.zsh).
 ## __rayrc_github_downloader is left on purpose: it is handy on its own.
 __rayrc_core_fns+=(__rayrc_cqi_downloader __rayrc_install_binary __rayrc_place_binary)
-__rayrc_core_fns+=(__rayrc_require)
+__rayrc_core_fns+=(__rayrc_require __rayrc_backup_dir)
