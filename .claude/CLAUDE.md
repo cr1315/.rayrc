@@ -39,7 +39,7 @@ docker run --rm -v "$PWD":/work:ro rayrc-test bash -c "cp -a /work /root/.rayrc 
 ```
 
 Note: Consecutive runs may hit GitHub rate limits (installs download releases from GitHub).
-Note: the work tree is copied with its ignored `libs/` (this host's binaries, and symlinks to `/home/<user>/.rayrc/...` that break at `/root/.rayrc`). To compare two states, snapshot clean exports of the tracked files instead (`git ls-files -z | xargs -0 tar -cf - | tar -xf - -C <dir>`, then run `<dir>/.ci/snapshot.sh`).
+Note: `.ci/snapshot.sh` hands the container only the files git deals with (tracked + new, not ignored), so every run starts like a fresh clone. The plain `docker run ... cp -a /work` above copies the ignored `libs/` too (this host's binaries, and symlinks to `/home/<user>/.rayrc/...` that break at `/root/.rayrc`); do not compare states with it.
 Tip: use `/rayrc-docker-test` skill to run the above automatically.
 
 ## Architecture
