@@ -13,17 +13,17 @@ Modules are directories under `src/` with a numbered prefix that controls load o
 
 | Prefix | Purpose | Examples |
 |--------|---------|---------|
-| `00_` | Core binaries/PATH | `00_bin` |
-| `02_` | Network / transfer tools (group) | `02_net` (mise, stu). mise is here only provisionally, to avoid a new top-level group |
+| `00_` | Bootstrap: `libs/bin` on PATH, prerequisite tools, base toolchain (group) | `00_bootstrap` (path, prereq, mise) |
 | `04_` | Text tools: view, diff, process, format, edit (group) | `04_text` (bat, delta, jq, shfmt, yq, vim) |
-| `06_` | File search tools: find, list, disk usage (group) | `06_filesearch` (eza, fd, gdu, navi, rg) |
+| `06_` | File search tools: find, list, disk usage (group) | `06_filesearch` (eza, fd, gdu, navi, rg, stu) |
 | `08_` | Shell itself: prompt, aliases, env, sudo (group) | `08_shell` (common, sudo) |
 | `10_` | Interactive UI: fuzzy finder, prompt, history, file manager, multiplexer (group) | `10_viewer` (fzf, git, atuin, yazi, lf, tmux) |
+| `18_` | Desktop GUI apps: at least their settings live in `libs/gui/` (group) | `18_gui` (iterm2, vscode, windows_terminal) |
 | `20_`+ | Language/platform tools | `20_python`, `20_nodejs` |
 | `40_`–`63_` | Infrastructure tools | `40_docker`, `60_iac` |
 | `80_`–`90_` | Misc/specialized | `80_hulft`, `90_misc` |
 
-Odd numbers (`01`, `03`, `05`, `07`, `09`) and `11`–`19` are left free for future groups. Group names must not collide under `--filter` substring matching with any other top-level name.
+`02`, odd numbers (`01`, `03`, `05`, `07`, `09`) and `11`–`17` / `19` are left free for future groups. Group names must not collide under `--filter` substring matching with any other top-level name.
 
 Each module can contain:
 - **`install.sh`** — one-time setup. Only runs during `source ./install`.
@@ -59,22 +59,31 @@ When adding a child in a dialect, check that every ancestor group has that diale
 
 ## Control Plane vs Data Plane (libs/)
 
-`src/` is the **control plane** (logic, aliases, functions). `libs/` is the **data plane** (binaries, configs). The mapping strips the numeric prefix: `__rayrc_data_dir = libs/<name_without_prefix>`. Binaries go to `libs/bin/` which is added to PATH.
+`src/` is the **control plane** (logic, aliases, functions). `libs/` is the **data plane** (binaries, configs). The mapping strips the numeric prefix: `__rayrc_data_dir = libs/<name_without_prefix>`. Binaries go to `libs/bin/` which is added to PATH. `libs/bin/` is no module's data plane: the entries (`src/{install,main,uninstall}.*`) define and create it, so it exists even when `--filter` skips `00_bootstrap`.
 
-Two-level hierarchy mirrors into `libs/` as well: `src/04_text/10_bat/` → `libs/text/bat/`, `src/08_shell/10_common/` → `libs/shell/common/`. When moving or renumbering a module, use `.ci/mv_util.sh --from <module> --to <module>`: it moves the control plane (every dialect) and data plane together (including ignored runtime data), creates missing groups with their `.sh` / `.zsh` delegates, and warns about broken symlinks and stale path references.
+Two-level hierarchy mirrors into `libs/` as well: `src/04_text/10_bat/` → `libs/text/bat/`, `src/08_shell/10_common/` → `libs/shell/common/`. When moving or renumbering a module, use `.ci/mv_util.sh --from <module> --to <module>` (not for a module whose data dir is not its own, as `00_bin` was with `libs/bin`: mv_util would move that dir too): it moves the control plane (every dialect) and data plane together (including ignored runtime data), creates missing groups with their `.sh` / `.zsh` delegates, and warns about broken symlinks and stale path references.
 
 Some `libs/` subdirs contain tracked config files (e.g. `libs/text/bat/config/`, `libs/viewer/lf/config/`). Do NOT add these directories wholesale to `.gitignore` — only ignore download artifacts (`.tar.gz` etc.) if needed.
 
-## Key Internal Functions (defined in `src/common.sh`)
+## Key Internal Functions (defined in `src/core/*.sh`)
 
-- `__rayrc_log_info <message>` — depth-aware logger (defined in `src/logger.sh`, sourced by `common.sh`); indents by 2 spaces per `__rayrc_source_facade` nesting level
-- `__rayrc_github_downloader <repo> <target> <filters...>` — (legacy) downloads latest GitHub release via HTML scraping
-- `__rayrc_cqi_downloader <crate> <target> <file>` — downloads cargo-quickinstall's build of a crate, for targets upstream ships no binary for (macOS eza / navi). The version comes from cqi's own tags (`git ls-remote`, no API rate limit), newest first, so a lagging cqi build never 404s
-- `__rayrc_install_binary <file> <pattern>[=<name>]...` — extracts a downloaded asset (or takes a raw binary) and places the binaries into `libs/bin/`; same body in `common.sh` and `common.zsh`
-- `__rayrc_module_common_setup` — sets `__rayrc_ctl_dir` and `__rayrc_data_dir` for the current module
-- `__rayrc_source_facade <phase>` — scans `__rayrc_ctl_dir` subdirs and sources `<phase>.sh` in numeric order
-- `__rayrc_list_modules <dir> <phase>` — the facade's one-level listing rule (has `<phase>.sh`, no `disabled`, ordinal). `install --fzf` builds its candidates with it too, so keep the rule here only. bash prints one name per line; zsh fills `reply` (no fork at shell startup)
-- `__rayrc_determine_os_type` / `__rayrc_determin_os_distribution` — populates OS facts and package manager variables
+`src/core/` is the library the entries source first (I9). Each file ends by appending the functions it defines to `__rayrc_core_fns`; the entries unset that list at the end (`__rayrc_github_downloader` is left on purpose). When you add a core function, add it to its file's list; never unset by the `__rayrc_` prefix (modules keep some, e.g. `__rayrc_fnm_cleanup`).
+
+- `core/logger.sh`
+  - `__rayrc_log_info <message>` / `__rayrc_log_warn` — depth-aware logger; indents by 2 spaces per `__rayrc_source_facade` nesting level
+- `core/facade.sh` — the module system, the install options, the rc file
+  - `__rayrc_module_common_setup` — sets `__rayrc_ctl_dir` and `__rayrc_data_dir` for the current module
+  - `__rayrc_source_facade <phase>` — scans `__rayrc_ctl_dir` subdirs and sources `<phase>.sh` in numeric order
+  - `__rayrc_list_modules <dir> <phase>` — the facade's one-level listing rule (has `<phase>.sh`, no `disabled`, ordinal). `install --fzf` builds its candidates with it too, so keep the rule here only. bash prints one name per line; zsh fills `reply` (no fork at shell startup)
+  - `__rayrc_parse_args` (`--filter` / `--fzf`), `__rayrc_sed_inplace`, `__rayrc_rc_block` (the managed block in `~/.bashrc` / `~/.zshrc`)
+- `core/detect.sh`
+  - `__rayrc_determine_os_type` / `__rayrc_determin_os_distribution` — populate the OS facts and how to call the pm (`__rayrc_package_manager` / `__rayrc_pm_update_repo` / `__rayrc_pm_install`, without sudo; all empty on macOS and Synology). No side effects: it runs on every shell start
+- `core/installer.sh` — same bodies in `installer.sh` and `installer.zsh`
+  - `__rayrc_github_downloader <repo> <target> <filters...>` — (legacy) downloads latest GitHub release via HTML scraping
+  - `__rayrc_cqi_downloader <crate> <target> <file>` — downloads cargo-quickinstall's build of a crate, for targets upstream ships no binary for (macOS eza / navi). The version comes from cqi's own tags (`git ls-remote`, no API rate limit), newest first, so a lagging cqi build never 404s
+  - `__rayrc_install_binary <file> <pattern>[=<name>]...` — extracts a downloaded asset (or takes a raw binary) and places the binaries into `libs/bin/`
+  - `__rayrc_require <cmd>[=<pkg>]...` — installs missing prerequisite commands with the system pm: nothing when all are there; as root directly, otherwise only when `sudo -n true` passes; else prints what is missing and the command to run, and returns 8. Used by `00_bootstrap/00_prereq` only (the prerequisites are listed there, per dialect)
+  - `__rayrc_backup_dir` — creates and prints `~/.local/rayrc/backup/<data path>/` (e.g. `gui/iterm2`): where a module keeps the user's settings it is about to replace. New backups go here (the older `<path>_rayrc_bkup_<ts>` ones in claude / vim are to be moved here later)
 
 ## Binary Acquisition Strategy (priority order)
 
@@ -92,7 +101,7 @@ When adding a module, pick the acquisition method in this order of preference:
 
 2. **Direct GitHub release download** — use when the tool ships no install script, or the one it ships relies on a system package manager. Download the release asset directly, extract it if it's a zip/tar, and move only the binary into `libs/bin/`. See the mechanics per asset type in "Adding a New Tool Module" below.
 
-3. **System package manager (last resort)** — only when neither of the above is possible. Avoid when you can: it updates package-manager caches and pulls in transitive dependencies, which bloats the image and couples rayrc to the host's package state. The whole point is to stay lean and self-managed.
+3. **System package manager (last resort)** — only when neither of the above is possible, and only through `__rayrc_require` (today: the prerequisite tools in `00_bootstrap/00_prereq`). Avoid when you can: it updates package-manager caches and pulls in transitive dependencies, which bloats the image and couples rayrc to the host's package state. The whole point is to stay lean and self-managed.
 
 ## Load-Order Constraints
 
@@ -104,13 +113,14 @@ Principle: things that depend on nothing, or that others depend on, get small nu
 |------|---------|-------------------|
 | ① Install-time | an `install.sh` runs another tool installed earlier in the same session | **Yes** |
 | ② Load-time | a `main.sh` sets or overwrites shell state (`PROMPT_COMMAND`, `bind`, aliases, env vars); the later one wins | **Yes** |
-| ③ Run-time | a command calls another tool from PATH when the user runs it (navi → fzf, fzf preview → bat) | **No** — all binaries are in the flat `libs/bin/`, which `00_bin` puts on PATH first |
+| ③ Run-time | a command calls another tool from PATH when the user runs it (navi → fzf, fzf preview → bat) | **No** — all binaries are in the flat `libs/bin/`, which `00_bootstrap/00_path` puts on PATH first |
 
-Current ①② constraints (there is no ① today):
+Current ①② constraints:
 
 | # | Constraint | Reason |
 |---|------------|--------|
-| C1 | `00_bin` < everything | adds `libs/bin` to PATH; later `command -v` guards rely on it |
+| C1 | `00_bootstrap/00_path` < everything | adds `libs/bin` to PATH; later `command -v` guards rely on it |
+| C6 | `00_bootstrap/00_prereq` < `00_bootstrap/10_mise` (①) | the mise installer needs curl, which prereq makes sure of |
 | C2 | `08_shell/10_common` < `10_viewer/20_git` | gitstatus overwrites `PROMPT_COMMAND=smile_prompt` by assignment |
 | C3 | `10_viewer/20_git` < `10_viewer/30_atuin` | gitstatus assigns (not appends) `PROMPT_COMMAND`; if it ran after atuin, atuin's bash-preexec hook would be lost and history would stop being recorded |
 | C4 | `10_viewer/10_fzf` < `10_viewer/30_atuin` | both bind **Ctrl-R**; atuin must win |
@@ -119,18 +129,18 @@ Current ①② constraints (there is no ① today):
 ## Adding a New Tool Module
 
 1. Pick the group:
-   - `02_net` / `04_text` / `06_filesearch` — single-purpose CLIs whose `main.sh` only sets env vars or aliases (no ②)
+   - `04_text` / `06_filesearch` — single-purpose CLIs whose `main.sh` only sets env vars or aliases (no ②)
    - `08_shell` — the shell itself (prompt, aliases, env, sudo)
    - `10_viewer` — interactive tools that bind keys or touch `PROMPT_COMMAND` (②), or that combine tools from the other groups
 2. Pick the number inside the group:
-   - `0x` — base that other tools in the group need at install time (①). None today
+   - `0x` — base that other tools in the group need at install time (①), e.g. `00_bootstrap/00_prereq`
    - `1x` — independent single-purpose CLI, or the base of the group. Order does not matter, so the same number is fine
    - `2x`+ — modules that touch shell state (②) or combine others. The later it must load, the larger the number; leave gaps
    - When two modules compete for a key, give the one that should win the larger number
    - **Never give the same number to modules with a ② "later wins" relation** — alphabetical order would decide (e.g. `20_atuin` < `20_git` would break C3)
 3. Create `src/<group>/<NN>_<tool>/install.sh` following the define-call-unset pattern. Its data dir is `libs/<group without prefix>/<tool>/`
 4. Check GitHub releases for asset naming (`curl -s https://api.github.com/repos/<owner>/<repo>/releases/latest | grep '"name"'`)
-5. Post-download handling: `__rayrc_install_binary "${__rayrc_data_dir}/<tool>.tar.gz" <tool> || return 8` (`src/common.{sh,zsh}`). It extracts .tar.gz / .tar.xz / .tar.bz2 / .zip into a temp dir, finds the binary by name at any depth (flat or nested archives alike, no GNU `--transform` / BSD `--strip-components` split), places it into `${__rayrc_bin_dir}` atomically, and removes the download. A raw binary asset (jq) is placed as is; rename with `'<pattern>=<name>'` (gdu: `'gdu_*=gdu'`)
+5. Post-download handling: `__rayrc_install_binary "${__rayrc_data_dir}/<tool>.tar.gz" <tool> || return 8` (`src/core/installer.{sh,zsh}`). It extracts .tar.gz / .tar.xz / .tar.bz2 / .zip into a temp dir, finds the binary by name at any depth (flat or nested archives alike, no GNU `--transform` / BSD `--strip-components` split), places it into `${__rayrc_bin_dir}` atomically, and removes the download. A raw binary asset (jq) is placed as is; rename with `'<pattern>=<name>'` (gdu: `'gdu_*=gdu'`)
 6. Tools without macOS releases: if cargo-quickinstall has a build, use `__rayrc_cqi_downloader <crate> <aarch64|x86_64>-apple-darwin <file>` (eza / navi). Avoid Homebrew bottles: they may link to brew's own dylibs (eza's links `@@HOMEBREW_PREFIX@@/opt/libgit2`). Otherwise the `*)` fallback warns and returns 8
 
 ## Conventions
@@ -149,5 +159,5 @@ Current ①② constraints (there is no ① today):
 - Module scripts are dot-sourced at the top level by the delegates: no `__rayrc_install` / `__rayrc_main` wrapper; guard with `if (Get-Command <tool> -CommandType Application -ErrorAction SilentlyContinue) { ... }` or `return`
 - `$__rayrc_ctl_dir` / `$__rayrc_data_dir` / `$__rayrc_bin_dir` are valid only while loading; everything named `__rayrc_*` is removed at the end, so name module-local leftovers `$__rayrc_<module>_*` and never reference them from deferred scriptblocks (key handlers)
 - Install output: only the facade's indented `[rayrc] setting up for <module>..` lines, plus a warning when something finally fails. Discard tool output (`*> $null`)
-- Helpers in `src/common.ps1`: `__rayrc_retry { <returns $true/$false> }` (retries a failed download 3 times, 1 / 2 / 3 s apart), `__rayrc_scoop_install <app> [-Bucket]` (quiet, retried), `__rayrc_run_installer <url> [-Environment @{}]` (official `irm | iex` installers in a child process, so their `exit` cannot end the session; quiet, retried), `__rayrc_path_prepend`, `__rayrc_link_dir` / `__rayrc_backup_item` (ad-hoc backup + junction; to be replaced by the uninstall story's backup helper)
+- Helpers in `src/core/facade.ps1` (`__rayrc_path_prepend`) and `src/core/installer.ps1` (the rest): `__rayrc_retry { <returns $true/$false> }` (retries a failed download 3 times, 1 / 2 / 3 s apart), `__rayrc_scoop_install <app> [-Bucket]` (quiet, retried), `__rayrc_run_installer <url> [-Environment @{}]` (official `irm | iex` installers in a child process, so their `exit` cannot end the session; quiet, retried), `__rayrc_path_prepend`, `__rayrc_link_dir` / `__rayrc_backup_item` (ad-hoc backup + junction; to be replaced by the uninstall story's backup helper)
 - Guard Windows-only code with `$env:OS -eq 'Windows_NT'` (`$IsWindows` is undefined in 5.1)

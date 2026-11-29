@@ -10,7 +10,10 @@ __rayrc_install() {
     if [[ ! -x "${__rayrc_bin_dir}/ansible" ]]; then
         "${__rayrc_bin_dir}/uv" tool install --force \
             --python 3.10 \
-            "ansible<2.10" >&/dev/null
+            "ansible<2.10" >&/dev/null || {
+            __rayrc_log_warn "failed to install ansible (uv tool install --python 3.10 'ansible<2.10')"
+            return 8
+        }
     fi
 }
 

@@ -2,7 +2,7 @@
 #
 # Install for PowerShell (same order as src/install.sh)
 #
-#   1. run each module's install.ps1 through the facade (src/common.ps1)
+#   1. run each module's install.ps1 through the facade (src/core/facade.ps1)
 #        -Filter text,bat : one comma-separated token per hierarchy level,
 #                           substring match, "*" matches any (= bash --filter)
 #        -Fzf             : pick one module or group with fzf; the filter is
@@ -29,7 +29,8 @@ param(
 # non-terminating errors continue. The loop stays at the script top level so that
 # the module scripts are dot-sourced into this script's scope (I8); everything
 # they define ends with this script, as `&` gives it its own scope.
-. "$PSScriptRoot/common.ps1"
+. "$PSScriptRoot/core/facade.ps1"
+. "$PSScriptRoot/core/installer.ps1"
 
 $__rayrc_main_dir = $PSScriptRoot
 $__rayrc_libs_dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'libs'

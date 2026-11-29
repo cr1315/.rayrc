@@ -14,6 +14,7 @@ source ./install
 
 # Install specific packages only
 # one comma-separated token per hierarchy level, substring match ("*" matches any)
+# meant for the 2nd install on: 00_bootstrap (prerequisite tools) runs only if the filter picks it
 source ./install --filter text,bat
 
 # Pick one module or group with fzf; the filter is built from it (needs fzf, so from the 2nd install on)
@@ -38,6 +39,7 @@ docker run --rm -v "$PWD":/work:ro rayrc-test bash -c "cp -a /work /root/.rayrc 
 ```
 
 Note: Consecutive runs may hit GitHub rate limits (installs download releases from GitHub).
+Note: `.ci/snapshot.sh` hands the container only the files git deals with (tracked + new, not ignored), so every run starts like a fresh clone. The plain `docker run ... cp -a /work` above copies the ignored `libs/` too (this host's binaries, and symlinks to `/home/<user>/.rayrc/...` that break at `/root/.rayrc`); do not compare states with it.
 Tip: use `/rayrc-docker-test` skill to run the above automatically.
 
 ## Architecture
@@ -53,7 +55,9 @@ Tip: use `/rayrc-docker-test` skill to run the above automatically.
 - **I5** Move commits carry no behavior change, and vice versa (`refactor(move):` / `refactor(ref):` / `fix:` / `feat(...):`).
 - **I6** Sourced helpers carry the dialect's extension (`functions.sh` / `functions.zsh` / `functions.ps1`).
 - **I7** Standalone scripts (shebang, not sourced) may use any extension.
-- **I8** Every dialect follows the same semantics: the facade enumerates one level (ordinal), skips `disabled`, consumes one `--filter` token per level, and descends only through an explicit group delegate `<phase>.<ext>`. bash/zsh delegates call `__rayrc_source_facade`; PowerShell delegates run a top-level `foreach` over `__rayrc_list_modules` with `__rayrc_module_enter` / `__rayrc_module_leave` (`src/common.ps1`), because dot-sourcing inside a function would trap module definitions in that function's scope.
+- **I8** Every dialect follows the same semantics: the facade enumerates one level (ordinal), skips `disabled`, consumes one `--filter` token per level, and descends only through an explicit group delegate `<phase>.<ext>`. bash/zsh delegates call `__rayrc_source_facade`; PowerShell delegates run a top-level `foreach` over `__rayrc_list_modules` with `__rayrc_module_enter` / `__rayrc_module_leave` (`src/core/facade.ps1`), because dot-sourcing inside a function would trap module definitions in that function's scope.
+
+- **I9** `src/core/` (no `NN_` prefix) is not a module: it is the library every entry sources first (`logger` / `facade` / `detect` / `installer`, per dialect; ps1 has `facade` / `installer`). The facade never lists it (no phase file). `libs/bin` likewise belongs to no module: the entries define and create it, and `00_bootstrap/00_path` puts it on PATH.
 
 Move or renumber a module with `.ci/mv_util.sh --from <module> --to <module>` (moves every dialect and the data plane together). `.ci/load_order.sh` lists the load order statically.
 
@@ -61,7 +65,7 @@ Move or renumber a module with `.ci/mv_util.sh --from <module> --to <module>` (m
 
 The top-level `install` and `uninstall` scripts detect whether bash or zsh is running, then delegate to `src/install.sh` or `src/install.zsh` (and the `uninstall` counterparts). They register `main.sh` / `main.zsh` in `~/.bashrc` / `~/.zshrc` as a marker-delimited managed block. On Windows, `install.ps1` delegates to `src/install.ps1`, which runs each module's `install.ps1` through the same facade (`-Filter text,bat` = bash `--filter`, `-Fzf` = bash `--fzf`) and then registers `main.ps1` in `$PROFILE` the same way.
 
-Module system details, key internal functions, and bash conventions are in `.claude/rules/bash.md` (auto-loaded when editing `src/**`). zsh follows the same conventions with `<phase>.zsh` and its own facade (`src/common.zsh`, `src/logger.zsh`); zsh is currently used on macOS only, and its `install.zsh` acquires tools the same way as bash (GitHub releases / official installers; brew only where a module says so). bash and zsh never share one `libs/bin` in practice (Linux hosts run bash, the Mac runs zsh). PowerShell acquires tools via Scoop (left to Scoop's own management), except uv / pnpm / claude, which use their official installers into the data plane.
+Module system details, key internal functions, and bash conventions are in `.claude/rules/bash.md` (auto-loaded when editing `src/**`). zsh follows the same conventions with `<phase>.zsh` and its own core (`src/core/*.zsh`); zsh is currently used on macOS only, and its `install.zsh` acquires tools the same way as bash (GitHub releases / official installers / cargo-quickinstall; rayrc does not use brew). The prerequisite tools (git curl grep tar gzip unzip) are listed in `src/00_bootstrap/00_prereq/install.{sh,zsh}` and resolved by `__rayrc_require` (system pm as root or with password-less `sudo -n`; otherwise it prints the command to run; on macOS there is no pm, so it only tells what to install). bash and zsh never share one `libs/bin` in practice (Linux hosts run bash, the Mac runs zsh). PowerShell acquires tools via Scoop (left to Scoop's own management; Scoop itself is installed by `00_bootstrap/00_prereq/install.ps1`), except uv / pnpm / claude, which use their official installers into the data plane.
 
 ### OS Support
 

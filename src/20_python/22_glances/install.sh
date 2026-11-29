@@ -14,7 +14,10 @@ __rayrc_install() {
             } >&/dev/null
         else
             "${__rayrc_bin_dir}/uv" tool install --force --python 3.13 "glances[cloud,containers,ip]" >&/dev/null
-        fi
+        fi || {
+            __rayrc_log_warn "failed to install glances (uv tool install glances)"
+            return 8
+        }
     fi
 }
 

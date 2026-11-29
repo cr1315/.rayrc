@@ -309,7 +309,7 @@ write_delegate_ps1() {
 
     printf '\xEF\xBB\xBF'
     cat <<EOF
-## group delegate: 配下のモジュールの ${phase}.ps1 を順に読む（bash / zsh の ${phase}.sh と同じ意味論。src/common.ps1 を参照）
+## group delegate: 配下のモジュールの ${phase}.ps1 を順に読む（bash / zsh の ${phase}.sh と同じ意味論。src/core/facade.ps1 を参照）
 foreach (\$__rayrc_m in @(__rayrc_list_modules ${phase})) {
     __rayrc_module_enter \$__rayrc_m
     try { . \$__rayrc_m.Script } catch { __rayrc_module_error \$_ } finally { __rayrc_module_leave }

@@ -65,19 +65,25 @@ __rayrc_delegate_entry() {
     ## for packages
     local __rayrc_package
 
-    source "${__rayrc_main_dir}/common.sh"
+    ## uninstall does not filter, but the facade assigns it (same as uninstall.zsh)
+    local __rayrc_install_filter=()
+
+    ## each core file adds the functions it defines; unset below, after this function
+    __rayrc_core_fns=()
+    source "${__rayrc_main_dir}/core/logger.sh"
+    source "${__rayrc_main_dir}/core/facade.sh"
+    source "${__rayrc_main_dir}/core/detect.sh"
+    source "${__rayrc_main_dir}/core/installer.sh"
 
     ## __rayrc_facts
     local __rayrc_facts_os_type
     local __rayrc_facts_os_distribution
     local __rayrc_package_manager
     local __rayrc_pm_update_repo
+    local __rayrc_pm_install
 
     __rayrc_determine_os_type
-    unset -f __rayrc_determine_os_type
-
     __rayrc_determin_os_distribution
-    unset -f __rayrc_determin_os_distribution
     # echo "\${__rayrc_facts_os_type}: ${__rayrc_facts_os_type}"
     # echo "\${__rayrc_facts_os_distribution}: ${__rayrc_facts_os_distribution}"
     # echo "\${__rayrc_package_manager}: ${__rayrc_package_manager}"
@@ -89,11 +95,7 @@ __rayrc_delegate_entry "$@"
 
 unset -f __rayrc_final_clear
 unset -f __rayrc_delegate_uninstall
-unset -f __rayrc_module_common_setup
-unset -f __rayrc_source_facade __rayrc_list_modules
-unset -f __rayrc_parse_args
-unset -f __rayrc_sed_inplace
-unset -f __rayrc_rc_block
-unset -f __rayrc_install_binary __rayrc_place_binary __rayrc_cqi_downloader
-unset -f __rayrc_log_info __rayrc_log_warn
+## the ones src/core/*.sh listed (__rayrc_github_downloader stays on purpose)
+unset -f "${__rayrc_core_fns[@]}"
+unset __rayrc_core_fns
 unset -f __rayrc_delegate_entry

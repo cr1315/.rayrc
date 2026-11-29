@@ -161,7 +161,13 @@ __rayrc_delegate_entry() {
     ## for packages
     local __rayrc_package
 
-    source "${__rayrc_main_dir}/common.zsh"
+    ## each core file adds the functions it defines; __rayrc_install_finish unsets them
+    ## (a global, since the finish runs after this function has returned)
+    typeset -ga __rayrc_core_fns=()
+    source "${__rayrc_main_dir}/core/logger.zsh"
+    source "${__rayrc_main_dir}/core/facade.zsh"
+    source "${__rayrc_main_dir}/core/detect.zsh"
+    source "${__rayrc_main_dir}/core/installer.zsh"
 
     __rayrc_cleanup_legacy_ctl
 
@@ -173,18 +179,16 @@ __rayrc_delegate_entry() {
     local __rayrc_facts_os_distribution
     local __rayrc_package_manager
     local __rayrc_pm_update_repo
+    local __rayrc_pm_install
 
     __rayrc_determine_os_type
-    unset -f __rayrc_determine_os_type
-
     __rayrc_determin_os_distribution
-    unset -f __rayrc_determin_os_distribution
     # echo "\${__rayrc_facts_os_type}: ${__rayrc_facts_os_type}"
     # echo "\${__rayrc_facts_os_distribution}: ${__rayrc_facts_os_distribution}"
     # echo "\${__rayrc_package_manager}: ${__rayrc_package_manager}"
 
-    ## after the facts: their functions are unset right after use above, so an
-    ## early return from here on does not leave them in the user's shell
+    ## an early return from here on leaves nothing behind: __rayrc_install_finish
+    ## runs after this function whatever it returns
     __rayrc_parse_args || return 8
     if [[ "${__rayrc_install_fzf}" == true ]]; then
         echo ""
@@ -204,15 +208,10 @@ __rayrc_delegate_entry() {
 
 ## `source ./install` returns the status of its last command, so the cleanup
 ## hands the entry's status through (a variable would stay in the user's shell).
-## __rayrc_github_downloader is left on purpose: it is handy on its own.
+## The core functions are the ones src/core/*.zsh listed in __rayrc_core_fns.
 __rayrc_install_finish() {
-    unset -f __rayrc_module_common_setup
-    unset -f __rayrc_source_facade __rayrc_list_modules
-    unset -f __rayrc_parse_args
-    unset -f __rayrc_sed_inplace
-    unset -f __rayrc_rc_block
-    unset -f __rayrc_install_binary __rayrc_place_binary __rayrc_cqi_downloader
-    unset -f __rayrc_log_info __rayrc_log_warn
+    (( ${#__rayrc_core_fns} )) && unset -f "${__rayrc_core_fns[@]}"
+    unset __rayrc_core_fns
     unset -f __rayrc_cleanup_legacy_ctl
     unset -f __rayrc_fzf_candidates __rayrc_fzf_pick_filter
     unset -f __rayrc_bootstrap_rc

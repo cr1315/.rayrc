@@ -4,6 +4,10 @@
 # 対話シェルのランタイム状態（alias / 関数 / env / キーバインド）を取得する。
 # push 不要（作業ツリーを ro マウントする）。
 #
+# コンテナに渡すのは git が扱うファイルだけ（追跡しているもの + ignore されていない新しいファイル。
+# 作業ツリーで消したものは除く）。ignore された libs/（このホストのバイナリや、
+# /home/<user>/.rayrc を指す symlink）は持ち込まないので、毎回「新しく clone した状態」から始まる。
+#
 #   snapshot.sh <bash|zsh> <out-prefix>
 #   snapshot.sh --normalize <out-prefix>   … 既存の .raw から .txt だけを作り直す
 #
@@ -77,7 +81,17 @@ EOF
         ;;
 esac
 
-docker run --rm -v "${root}":/work:ro rayrc-test bash -c "${script}" \
+git -C "${root}" rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "${root} is not a git work tree"
+work="$(mktemp -d)" || die "mktemp failed"
+trap 'rm -rf "${work}"' EXIT
+git -C "${root}" ls-files -z --cached --others --exclude-standard |
+    while IFS= read -r -d '' f; do
+        [[ -e "${root}/${f}" || -L "${root}/${f}" ]] && printf '%s\0' "${f}"
+    done |
+    tar -C "${root}" --null -T - -cf - | tar -C "${work}" -xf - ||
+    die "failed to export the work tree"
+
+docker run --rm -v "${work}":/work:ro rayrc-test bash -c "${script}" \
     >"${out}.raw" 2>"${out}.stderr"
 rc=$?
 

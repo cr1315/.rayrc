@@ -6,10 +6,13 @@
 ## - determine which shell is being used
 ## - call the corresponding install script and pass-through all parameters
 ##
+## The shell is told by its own version variable, not by `ps`: minimal images
+## (debian-slim, amazonlinux) have no ps. Both are plain shell variables, never
+## exported, so a zsh started from bash does not see BASH_VERSION.
 
-if [[ $(ps -o args= -p "$$") == *"zsh"* ]]; then
+if [[ -n "${ZSH_VERSION-}" ]]; then
     source "${0:A:h}/src/install.zsh" "$@"
-elif [[ $(ps -o args= -p "$$") == *"bash"* ]]; then
+elif [[ -n "${BASH_VERSION-}" ]]; then
     # __rayrc_root_dir="$(cd -- "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -P)"
     # echo "__rayrc_root_dir: ${__rayrc_root_dir}"
     source "$(cd -- "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -P)/src/install.sh" "$@"
