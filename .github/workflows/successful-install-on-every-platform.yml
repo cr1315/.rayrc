@@ -26,6 +26,28 @@ permissions:
   contents: read
 
 jobs:
+  ## rayrc uses no submodules: a gitlink (mode 160000) is a nested repo committed by
+  ## mistake (`git add -A` on a host with a leftover clone), and it breaks every
+  ## checkout that fetches submodules (pages-build-deployment)
+  no-gitlink:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: no gitlink
+        shell: bash
+        run: |
+          ## "<mode> <object> <stage>\t<path>"
+          gitlinks="$(git ls-files -s | awk -F '\t' '$1 ~ /^160000 / { print $2 }')"
+          if [[ -n "${gitlinks}" ]]; then
+              while IFS= read -r p; do
+                  echo "::error file=${p}::gitlink (submodule entry) ${p}: untrack it with 'git rm --cached ${p}' and ignore the path"
+              done <<<"${gitlinks}"
+              exit 1
+          fi
+          echo "no gitlink"
+
   container:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}

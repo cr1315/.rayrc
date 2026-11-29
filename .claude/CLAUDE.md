@@ -24,7 +24,7 @@ source ./install --fzf
 source ./uninstall
 ```
 
-CI (`.github/workflows/successful-install-on-every-platform.yml`; push to main, PR, manual) runs `.ci/install_check.sh <bash|zsh>` once per environment: Debian and Amazon Linux 2023 containers as root (x86_64 and arm64), the ubuntu runner as a non-root user with sudo, and zsh on macOS. One run covers the life cycle: install (exit status, unexpected warn / stderr), an interactive shell (unexpected stderr, every `libs/bin` entry first on PATH, smoke `--version`), install again (still one managed block), uninstall. The expected noise (allowlists) is at the top of the script.
+CI (`.github/workflows/successful-install-on-every-platform.yml`; push to main, PR, manual) runs `.ci/install_check.sh <bash|zsh>` once per environment: Debian and Amazon Linux 2023 containers as root (x86_64 and arm64), the ubuntu runner as a non-root user with sudo, and zsh on macOS. One run covers the life cycle: install (exit status, unexpected warn / stderr), an interactive shell (unexpected stderr, every `libs/bin` entry first on PATH, smoke `--version`), install again (still one managed block), uninstall. The expected noise (allowlists) is at the top of the script. rayrc uses no git submodules: the `no-gitlink` job fails on any gitlink (mode 160000), which is always a leftover clone committed by `git add -A`; untrack it (`git rm --cached`) and ignore its path.
 
 ### Docker Testing (clean environment)
 
