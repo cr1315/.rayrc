@@ -470,15 +470,3 @@ __rayrc_determin_os_distribution() {
         echo ""
     fi
 }
-
-######################################################################
-#
-# Tests
-#
-######################################################################
-__rayrc_delegate_entry_test01() {
-    __rayrc_global_vars "$@"
-    echo "\${__rayrc_main_dir}/\${__rayrc_package}: ${__rayrc_main_dir}/${__rayrc_package}"
-}
-# __rayrc_delegate_entry_test01
-unset -f __rayrc_delegate_entry_test01
