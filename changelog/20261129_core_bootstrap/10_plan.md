@@ -61,4 +61,35 @@ P1〜P6 では振る舞いを変えない（P6 で変わるのはパスだけ）
 
 | P | 状態 | 結果 |
 |---|------|------|
-| P0〜P9 | 未着手 | — |
+| P0 | 済 | `src/` から参照が無い（grep）。消した関数は定義した直後に unset されていたので、実行時の状態は変わらない（inferred） |
+| P1 | 済 | verified: `declare -f`（bash、380 行）/ `functions`（zsh、369 行）が分ける前とバイト単位で一致。Docker の install のログと snapshot が bash / zsh とも一致（追跡ファイルだけを書き出した木どうしで比べた。下の「検証で分かったこと」の 1）。`load_order.sh` の一致は、最初は引数（`--root` / `--phase`）を付け忘れて usage どうしを比べていた。P5 の前に比べ直して、3 方言 × 2 phase とも基準と一致した |
+| P2 | 済 | verified（pwsh 7 / Linux コンテナ）: 全 `.ps1` の構文エラーが 0。関数の本文が分ける前と一致（137 行）。同じ libs の上で `src/main.ps1` を読んだあとの関数・alias・env・残る変数が一致 |
+| P3 | 済 | verified: install / main / uninstall のあとに残る `__rayrc_*` の関数と変数が、bash / zsh とも P1 と一致（zsh の unset の警告も出ない）。snapshot と install のログも基準と一致 |
+| P4 | 済 | verified: P5 と合わせて確かめた（P5 の欄） |
+| P5 | 済 | verified: snapshot（bash / zsh）は基準と一致。install のログの違いは `bin` の行が `bootstrap` と、字下げされた `prereq` になったことだけ。ps1 の main を読んだあとの状態（PATH を含む）が P3 と一致。`load_order.sh` の違いは先頭の 1 行が group + 子の 2 行になったことだけ |
+| P6 | 済 | verified: snapshot の差分は `MISE_*` と `STU_ROOT_DIR` のパスだけ。install のログは `net` の行が消え、stu が filesearch の中に移っただけ。`git ls-files libs/net` は空 |
+| P7 | 済 | verified: `OSTYPE=darwin` に見せかけた判定（bash / zsh）で `curl` が呼ばれず、pm が空。git が無いと `xcode-select --install` を案内して 8 を返す。直す前のコードでは Homebrew の installer を `curl` で取りに行くことを再現した。**Mac 実機は untested** |
+| P8 | 済 | verified（コンテナ）: 下の表。どのケースも 2 回目は pm を呼ばない（冪等）。`debian:bookworm-slim`（root）で install の全体が警告なしで通り、fnm を含む全ツールが入った。python:3.13 の snapshot と install のログは P6 と一致 |
+| P9 | 済 | CLAUDE.md（I9、`--filter` の注意、prereq と brew、snapshot の比べ方）、`bash.md`（番号の表、関数の一覧と場所、`__rayrc_core_fns`、C1 / C6、mv_util の注意） |
+
+### P8 のケース
+
+| イメージ / ユーザー | 1 回目 | 2 回目 |
+|-------------------|-------|-------|
+| python:3.13 / root | pm を呼ばない。表示も無い | 同じ |
+| debian:bookworm-slim / root | `apt-get update -y` → `apt-get install -y git curl unzip` | pm を呼ばない |
+| debian-slim / NOPASSWD の sudo | `sudo` を付けて入れた | 何もしない |
+| debian-slim / sudo にパスワードが要る | `sudo -n` が通らないので、`sudo apt-get ...` のコマンドを表示して 8 | 同じ表示 |
+| debian-slim / sudo 無し | 同上 | 同じ表示 |
+| debian-slim / root / apt が失敗（:80 がふさがれた） | pm を呼び、入らなかったのでコマンドを表示して 8 | やり直して同じ表示 |
+| amazonlinux:2023 / root | `yum makecache` → `yum install -y git tar gzip unzip` | pm を呼ばない |
+| archlinux / root | `pacman -Sy --noconfirm` → `pacman -S --needed --noconfirm git unzip` | pm を呼ばない |
+| zsh / debian-slim / root | 入れた | 何もしない |
+
+### 検証で分かったこと（この Epic では直していない）
+
+1. `.ci/snapshot.sh` は作業ツリーを ignored な `libs/` ごとコンテナにコピーする。このホストの `libs/bin/http` は `/home/ray/.rayrc/...` への絶対パスの symlink なので、コンテナ（`/root/.rayrc`）ではリンク切れになり、`HTTPIE_CONFIG_DIR` が出ないなどの違いが出た。比べるときは、追跡ファイルだけを書き出した木で snapshot を取る（CLAUDE.md に書いた）
+2. **トップの `install` は `ps` に依存している**（`ps -o args= -p $$` で shell を判定する）。`debian:bookworm-slim` と `amazonlinux:2023` のコンテナには `ps` が無く、「not supported SHELL」で何も始まらない（verified）。bootstrap より手前なので、00_prereq では救えない。`$BASH_VERSION` / `$ZSH_VERSION` で判定すれば `ps` は要らない（inferred）
+3. bash の main を読むと `__rayrc_install_filter` が対話シェルに残る（zsh の main は local 宣言しているので残らない）
+4. httpie の install は `uv tool install` の出力を捨て、失敗しても警告を出さない
+5. alpine 用の「毎回 `apk add tar`」はやめた（busybox の tar で足りる見込み。inferred、untested）。alpine には bash が無いので、bash の install はそもそも走らない
