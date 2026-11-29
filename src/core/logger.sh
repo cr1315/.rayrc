@@ -22,3 +22,6 @@ __rayrc_log_warn() {
     done
     printf '%*s.rayrc: \033[33m%s\033[0m\n' $(( depth * 2 )) '' "$1"
 }
+
+## the entry unsets these at its end (src/{install,main,uninstall}.sh)
+__rayrc_core_fns+=(__rayrc_log_info __rayrc_log_warn)

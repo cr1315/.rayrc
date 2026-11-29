@@ -98,3 +98,6 @@ __rayrc_determin_os_distribution() {
         echo ""
     fi
 }
+
+## the entry unsets these at its end (src/{install,main,uninstall}.zsh)
+__rayrc_core_fns+=(__rayrc_determine_os_type __rayrc_determin_os_distribution)

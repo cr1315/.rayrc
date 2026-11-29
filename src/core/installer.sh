@@ -164,3 +164,7 @@ __rayrc_place_binary() {
         return 8
     }
 }
+
+## the entry unsets these at its end (src/{install,main,uninstall}.sh).
+## __rayrc_github_downloader is left on purpose: it is handy on its own.
+__rayrc_core_fns+=(__rayrc_cqi_downloader __rayrc_install_binary __rayrc_place_binary)

@@ -2,7 +2,7 @@
 #
 # Install for PowerShell (same order as src/install.sh)
 #
-#   1. run each module's install.ps1 through the facade (src/common.ps1)
+#   1. run each module's install.ps1 through the facade (src/core/facade.ps1)
 #        -Filter text,bat : one comma-separated token per hierarchy level,
 #                           substring match, "*" matches any (= bash --filter)
 #        -Fzf             : pick one module or group with fzf; the filter is

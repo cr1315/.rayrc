@@ -217,3 +217,7 @@ __rayrc_rc_block() {
     fi
     printf '%s\n%s\n%s\n' "${begin}" "${line}" "${end}" >>"${rc}"
 }
+
+## the entry unsets these at its end (src/{install,main,uninstall}.zsh)
+__rayrc_core_fns+=(__rayrc_module_common_setup __rayrc_list_modules __rayrc_source_facade)
+__rayrc_core_fns+=(__rayrc_parse_args __rayrc_sed_inplace __rayrc_rc_block)
