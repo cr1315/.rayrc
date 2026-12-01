@@ -122,6 +122,7 @@ Current ①② constraints:
 | C1 | `00_bootstrap/00_path` < everything | adds `libs/bin` to PATH; later `command -v` guards rely on it |
 | C6 | `00_bootstrap/00_prereq` < `00_bootstrap/10_mise` (①) | the mise installer needs curl, which prereq makes sure of |
 | C7 | `06_filesearch/10_fd` < `08_shell/10_netrc` (①) | netrc finds `~/.ssh/**/*.netrc` with `libs/bin/fd` (full path) at install and at every shell start |
+| C8 | `60_iac/60_aws` < `70_claude` (①) | claude's install probes Bedrock with `libs/bin/aws` (full path) |
 | C2 | `08_shell/10_common` < `10_viewer/20_git` | gitstatus overwrites `PROMPT_COMMAND=smile_prompt` by assignment |
 | C3 | `10_viewer/20_git` < `10_viewer/30_atuin` | gitstatus assigns (not appends) `PROMPT_COMMAND`; if it ran after atuin, atuin's bash-preexec hook would be lost and history would stop being recorded |
 | C4 | `10_viewer/10_fzf` < `10_viewer/30_atuin` | both bind **Ctrl-R**; atuin must win |
