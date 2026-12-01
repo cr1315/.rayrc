@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-## ~/.ssh/*.netrc を、データプレーンの netrc（~/.netrc の link 先）へ、起動のたびにつなぎ直す（netrc.sh）
+## ~/.ssh 以下の *.netrc を、データプレーンの netrc（~/.netrc の link 先）へ、起動のたびにつなぎ直す（netrc.sh）
 __rayrc_main() {
     __rayrc_module_common_setup
 

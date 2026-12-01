@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
 ## ~/.netrc を、データプレーンの libs/shell/netrc/netrc への symlink にする。
-## このファイルは ~/.ssh/*.netrc をつないだもので、main.sh がシェルの起動のたびに作り直す（netrc.sh）。
+## このファイルは ~/.ssh 以下の *.netrc をつないだもので、main.sh がシェルの起動のたびに作り直す（netrc.sh）。
 ## ここでは最初の 1 回を作り、link を張るだけ:
-##   - ~/.ssh/*.netrc が 1 つも無ければ、~/.netrc には触れない（今の ~/.netrc を、空の結合結果で置き換えない）
+##   - つないだ結果が空なら（*.netrc が無い、fd が無いなど）、~/.netrc には触れない（今の ~/.netrc を空で置き換えない）
 ##   - 既に link を張ってあれば、何もしない
 ##   - それ以外の ~/.netrc（ファイルでも、別の場所への symlink でも）は ~/.local/rayrc/backup/shell/netrc/.netrc へ移す。
 ##     uninstall.sh がそこから戻す。そこに既にあれば（前回退避した後、戻さずに置き換えた場合）、日時を付けた名前で退避する
@@ -24,8 +24,7 @@ __rayrc_install() {
     [[ ${rc} -eq 0 ]] || return 8
     [[ -f "${target}" ]] && { chmod 600 "${target}" || return 8; }
 
-    local sources=("${HOME}"/.ssh/*.netrc)
-    [[ -e "${sources[0]}" ]] || return 0
+    [[ -s "${target}" ]] || return 0
 
     [[ -L "${link}" && "$(readlink "${link}")" == "${target}" ]] && return 0
 
