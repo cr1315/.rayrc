@@ -11,9 +11,10 @@
 ##      同じ番号と名前なら、フォルダの名前の順になる
 ##   2. fd の既定どおり、ドットで始まるファイルとフォルダ（~/.ssh/.git など）は探さず、symlink の先も辿らない。
 ##      --no-ignore: ~/.ssh が git repo で、*.netrc を .gitignore に入れても見つかるように
-##   3. 行頭（前に空白があってもよい）が # の行は消す。行末の CR も落とす（Windows で編集したファイル）。
-##      各ファイルの先頭と末尾の空行は落とし、ファイルの間には空行を 1 行置く。
-##      ファイルの中の空行はそのまま残す（macdef の終わりの印になる）
+##   3. 中身は手を加えずにつなぐ（コメントも残す）。各ファイルの前に元のパスの見出しを置き、
+##      ファイルの間は空行を 2 行あける。末尾に改行が無いファイルにだけ、改行を足す。
+##      見出しのパスの行が `# ` で始まるのは Python の netrc のため: entry の外では、最初のトークンが
+##      ちょうど # 1 文字の行しか読み飛ばさない（`## text` は text を machine 等と読もうとして落ちる）
 ##   4. 中身が変わったときだけ、0600 の一時ファイルに書いて mv で置き換える
 ##      （同時に起動したシェルが、書きかけのファイルを読まないようにするため）
 ## 一時フォルダをプロセスごとに分けるのも同じ理由（tmux で pane を同時に開いたときなど）。
@@ -26,6 +27,7 @@ __rayrc_netrc_build() {
     local fd="${__rayrc_bin_dir}/fd"
     local ssh="${HOME}/.ssh"
     local tmp="${__rayrc_data_dir}/tmp.$$"
+    local bar="#######################################################################"
 
     [[ -x "${fd}" ]] || {
         __rayrc_log_warn "fd not found at ${fd}; ${out} is left as it is"
@@ -37,6 +39,8 @@ __rayrc_netrc_build() {
         return 8
     }
 
+    ## origin[<一時フォルダでの名前>] = ~/.ssh からの相対パス（見出しに使う）
+    local -A origin=()
     local rel name
     if [[ -d "${ssh}" ]]; then
         while IFS= read -r -d '' rel; do
@@ -49,29 +53,22 @@ __rayrc_netrc_build() {
                 __rayrc_log_warn "~/.ssh/${rel} is skipped: ${name} is already taken by another file"
                 continue
             fi
-            cp "${ssh}/${rel}" "${tmp}/${name}" || __rayrc_log_warn "failed to copy ~/.ssh/${rel}; skipped"
+            if cp "${ssh}/${rel}" "${tmp}/${name}"; then
+                origin[${name}]="${rel}"
+            else
+                __rayrc_log_warn "failed to copy ~/.ssh/${rel}; skipped"
+            fi
         done < <("${fd}" --base-directory "${ssh}" --no-ignore --case-sensitive --type f --glob '*.netrc' --print0)
     fi
 
-    local merged="" chunk blanks f line trimmed
+    local merged="" sep="" f content
     for f in "${tmp}"/*.netrc(N); do
         [[ -f "${f}" ]] || continue
-        chunk=""
-        blanks=""
-        while IFS= read -r line || [[ -n "${line}" ]]; do
-            line="${line%$'\r'}"
-            trimmed="${line#"${line%%[![:space:]]*}"}"
-            [[ "${trimmed}" == '#'* ]] && continue
-            if [[ -z "${trimmed}" ]]; then
-                [[ -n "${chunk}" ]] && blanks+=$'\n'
-                continue
-            fi
-            chunk+="${blanks}${line}"$'\n'
-            blanks=""
-        done <"${f}"
-        [[ -n "${chunk}" ]] || continue
-        [[ -n "${merged}" ]] && merged+=$'\n'
-        merged+="${chunk}"
+        content=""
+        IFS= read -r -d '' content <"${f}"
+        [[ -n "${content}" && "${content}" != *$'\n' ]] && content+=$'\n'
+        merged+="${sep}${bar}"$'\n##\n'"# ~/.ssh/${origin[${f##*/}]}"$'\n##\n'"${bar}"$'\n'"${content}"
+        sep=$'\n\n'
     done
     rm -rf "${tmp}"
 

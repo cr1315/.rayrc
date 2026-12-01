@@ -1,13 +1,14 @@
 ﻿## bash / zsh の netrc.sh / netrc.zsh と同じ規則で、~/.ssh 以下の *.netrc をつなぐ。
 ## 違いは書き先だけ: Windows では symlink に権限が要るので、%USERPROFILE%\_netrc そのものを書き直す。
 
-## __rayrc_netrc_merge: つないだ中身を返す（改行は LF）。fd が無ければ警告して $null を返す（呼び出し元は今の _netrc を残す）
+## __rayrc_netrc_merge: つないだ中身を返す。fd が無ければ警告して $null を返す（呼び出し元は今の _netrc を残す）
 ##   1. fd で深さに制限なく探し、一時フォルダ（data dir の tmp.<pid>）へ、名前を変えてコピーする:
 ##        10_git.netrc → 10_git.netrc、nissan\10_git.netrc → 10_git@nissan.netrc（フォルダの区切りは _ に）
 ##      つなぐ順番はこの名前の ordinal 順。先頭に番号を付ければ、フォルダをまたいで順番を決められる
 ##   2. fd の既定どおり、ドットで始まるファイルとフォルダは探さず、symlink の先も辿らない。--no-ignore で .gitignore を見ない
-##   3. 行頭（前に空白があってもよい）が # の行は消す。各ファイルの先頭と末尾の空行は落とし、ファイルの間には空行を 1 行置く。
-##      ファイルの中の空行はそのまま残す（macdef の終わりの印）
+##   3. 中身は手を加えずにつなぐ（コメントも残す）。各ファイルの前に元のパスの見出しを置き（区切りは /）、
+##      ファイルの間は空行を 2 行あける。末尾に改行が無いファイルにだけ、改行を足す。
+##      パスの行が `# ` で始まるのは Python の netrc のため（netrc.sh を参照）
 ## fd は 06_filesearch/10_fd が Scoop で入れる。
 function __rayrc_netrc_merge {
     $fd = @(Get-Command fd -CommandType Application -ErrorAction SilentlyContinue)[0]
@@ -20,6 +21,8 @@ function __rayrc_netrc_merge {
     $tmp = Join-Path $__rayrc_data_dir "tmp.$PID"
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+    ## $origin[<一時フォルダでの名前>] = ~/.ssh からの相対パス（見出しに使う）
+    $origin = @{}
     try {
         if (Test-Path -LiteralPath $ssh -PathType Container) {
             foreach ($rel in @(& $fd.Source --base-directory $ssh --no-ignore --case-sensitive --type f --glob '*.netrc')) {
@@ -33,7 +36,10 @@ function __rayrc_netrc_merge {
                     Write-Warning "[rayrc] ~/.ssh/$rel is skipped: $name is already taken by another file"
                     continue
                 }
-                try { Copy-Item -LiteralPath (Join-Path $ssh $rel) -Destination $dest -ErrorAction Stop }
+                try {
+                    Copy-Item -LiteralPath (Join-Path $ssh $rel) -Destination $dest -ErrorAction Stop
+                    $origin[$name] = $parts -join '/'
+                }
                 catch { Write-Warning "[rayrc] failed to copy ~/.ssh/${rel}; skipped" }
             }
         }
@@ -41,23 +47,14 @@ function __rayrc_netrc_merge {
         [string[]]$names = @(Get-ChildItem -LiteralPath $tmp -File | ForEach-Object { $_.Name })
         [Array]::Sort($names, [StringComparer]::Ordinal)
 
+        $bar    = '#######################################################################'
         $merged = New-Object System.Text.StringBuilder
+        $sep    = ''
         foreach ($n in $names) {
-            $chunk  = New-Object System.Text.StringBuilder
-            $blanks = 0
-            foreach ($line in [IO.File]::ReadAllLines((Join-Path $tmp $n))) {
-                $trimmed = $line.TrimStart()
-                if ($trimmed.StartsWith('#')) { continue }
-                if ($trimmed.Length -eq 0) {
-                    if ($chunk.Length -gt 0) { $blanks++ }
-                    continue
-                }
-                [void]$chunk.Append("`n" * $blanks).Append($line).Append("`n")
-                $blanks = 0
-            }
-            if ($chunk.Length -eq 0) { continue }
-            if ($merged.Length -gt 0) { [void]$merged.Append("`n") }
-            [void]$merged.Append($chunk.ToString())
+            $content = [IO.File]::ReadAllText((Join-Path $tmp $n))
+            if ($content.Length -gt 0 -and -not $content.EndsWith("`n")) { $content += "`n" }
+            [void]$merged.Append("$sep$bar`n##`n# ~/.ssh/$($origin[$n])`n##`n$bar`n").Append($content)
+            $sep = "`n`n"
         }
         $merged.ToString()
     }
