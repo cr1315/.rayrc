@@ -54,7 +54,7 @@ allowed_interactive_stderr_zsh="can't change option: zle
 ^\[gitstatus\] "
 
 ## run `<cmd> --version` in the interactive shell (each must be in libs/bin)
-smoke_cmds='bat delta eza fd fzf jq rg yq'
+smoke_cmds='aws bat delta eza fd fzf jq rg yq'
 
 ######################################################################
 # args / guard
