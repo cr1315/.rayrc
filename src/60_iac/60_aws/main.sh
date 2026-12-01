@@ -6,8 +6,10 @@ command -v aws >/dev/null 2>&1 || { return; }
 __rayrc_main() {
     __rayrc_module_common_setup
 
-    ### aws_completer
-    complete -C $(which aws_completer) aws
+    ### aws_completer (command -v: minimal images such as amazonlinux have no `which`)
+    if command -v aws_completer >/dev/null 2>&1; then
+        complete -C "$(command -v aws_completer)" aws
+    fi
 
     export AWS_REGION=ap-northeast-1
 
