@@ -214,8 +214,20 @@ __rayrc_install_finish() {
     unset -f __rayrc_delegate_install
     unset -f __rayrc_delegate_entry
     unset -f __rayrc_install_finish
+    for __rayrc_caller_opt in "${__rayrc_caller_opts[@]}"; do set -o "${__rayrc_caller_opt}"; done
+    unset __rayrc_caller_opt __rayrc_caller_opts
     return "$1"
 }
 
+## rayrc is sourced, so it runs under the caller's shell options. A caller under
+## `set -euo pipefail` (a devcontainer / CI script) would abort on the first unset
+## variable or non-zero test, so the entry runs with those three off and the finish
+## hands the caller's back. Only these three: the modules' own options (shopt, set -o vi) stay.
+## Not `$(shopt -po ...)`: bash clears -e in a command substitution, so errexit would read off.
+__rayrc_caller_opts=()
+for __rayrc_caller_opt in errexit nounset pipefail; do
+    [[ -o "${__rayrc_caller_opt}" ]] && __rayrc_caller_opts+=("${__rayrc_caller_opt}")
+done
+set +o errexit +o nounset +o pipefail
 __rayrc_delegate_entry "$@"
 __rayrc_install_finish $?
