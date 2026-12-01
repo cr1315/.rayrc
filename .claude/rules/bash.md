@@ -16,7 +16,7 @@ Modules are directories under `src/` with a numbered prefix that controls load o
 | `00_` | Bootstrap: `libs/bin` on PATH, prerequisite tools, base toolchain (group) | `00_bootstrap` (path, prereq, mise) |
 | `04_` | Text tools: view, diff, process, format, edit (group) | `04_text` (bat, delta, jq, shfmt, yq, vim) |
 | `06_` | File search tools: find, list, disk usage (group) | `06_filesearch` (eza, fd, gdu, navi, rg, stu) |
-| `08_` | Shell itself: prompt, aliases, env, sudo (group) | `08_shell` (common, sudo) |
+| `08_` | Shell itself: prompt, aliases, env, sudo, netrc (group) | `08_shell` (common, sudo, netrc) |
 | `10_` | Interactive UI: fuzzy finder, prompt, history, file manager, multiplexer (group) | `10_viewer` (fzf, git, atuin, yazi, lf, tmux) |
 | `18_` | Desktop GUI apps: at least their settings live in `libs/gui/` (group) | `18_gui` (iterm2, vscode, windows_terminal) |
 | `20_`+ | Language/platform tools | `20_python`, `20_nodejs` |
@@ -159,5 +159,5 @@ Current ①② constraints:
 - Module scripts are dot-sourced at the top level by the delegates: no `__rayrc_install` / `__rayrc_main` wrapper; guard with `if (Get-Command <tool> -CommandType Application -ErrorAction SilentlyContinue) { ... }` or `return`
 - `$__rayrc_ctl_dir` / `$__rayrc_data_dir` / `$__rayrc_bin_dir` are valid only while loading; everything named `__rayrc_*` is removed at the end, so name module-local leftovers `$__rayrc_<module>_*` and never reference them from deferred scriptblocks (key handlers)
 - Install output: only the facade's indented `[rayrc] setting up for <module>..` lines, plus a warning when something finally fails. Discard tool output (`*> $null`)
-- Helpers in `src/core/facade.ps1` (`__rayrc_path_prepend`) and `src/core/installer.ps1` (the rest): `__rayrc_retry { <returns $true/$false> }` (retries a failed download 3 times, 1 / 2 / 3 s apart), `__rayrc_scoop_install <app> [-Bucket]` (quiet, retried), `__rayrc_run_installer <url> [-Environment @{}]` (official `irm | iex` installers in a child process, so their `exit` cannot end the session; quiet, retried), `__rayrc_path_prepend`, `__rayrc_link_dir` / `__rayrc_backup_item` (ad-hoc backup + junction; to be replaced by the uninstall story's backup helper)
+- Helpers in `src/core/facade.ps1` (`__rayrc_path_prepend`) and `src/core/installer.ps1` (the rest): `__rayrc_retry { <returns $true/$false> }` (retries a failed download 3 times, 1 / 2 / 3 s apart), `__rayrc_scoop_install <app> [-Bucket]` (quiet, retried), `__rayrc_run_installer <url> [-Environment @{}]` (official `irm | iex` installers in a child process, so their `exit` cannot end the session; quiet, retried), `__rayrc_path_prepend`, `__rayrc_backup_dir` (the same `~/.local/rayrc/backup/<data path>/` as bash / zsh), `__rayrc_link_dir` / `__rayrc_backup_item` (ad-hoc backup + junction; to be replaced by the uninstall story's backup helper)
 - Guard Windows-only code with `$env:OS -eq 'Windows_NT'` (`$IsWindows` is undefined in 5.1)
