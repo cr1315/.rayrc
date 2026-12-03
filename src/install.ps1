@@ -194,19 +194,23 @@ if ($found.Count -eq 0) {
 ######################################################################
 # write
 ######################################################################
-if ($newContent -ceq $content) {
-    return
+if ($newContent -cne $content) {
+    $profileDir = Split-Path -Parent $ProfilePath
+    if (-not (Test-Path -LiteralPath $profileDir)) {
+        New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
+    }
+    if (Test-Path -LiteralPath $ProfilePath) {
+        Copy-Item -LiteralPath $ProfilePath -Destination "$ProfilePath.rayrc.bak" -Force
+    }
+
+    [IO.File]::WriteAllText($ProfilePath, $newContent, $encoding)
+
+    Write-Host "[rayrc] profile updated: $ProfilePath"
 }
 
-$profileDir = Split-Path -Parent $ProfilePath
-if (-not (Test-Path -LiteralPath $profileDir)) {
-    New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
-}
-if (Test-Path -LiteralPath $ProfilePath) {
-    Copy-Item -LiteralPath $ProfilePath -Destination "$ProfilePath.rayrc.bak" -Force
-}
-
-[IO.File]::WriteAllText($ProfilePath, $newContent, $encoding)
-
-Write-Host "[rayrc] profile updated: $ProfilePath"
-Write-Host "[rayrc] restart PowerShell (or run: . `$PROFILE) to take effect"
+######################################################################
+# done (= bash / zsh __rayrc_bootstrap_rc: printed whether or not the profile changed)
+######################################################################
+Write-Host '[rayrc] all done!'
+Write-Host "[rayrc] please restart PowerShell (or run: . `$PROFILE) to enjoy your new shell environment!"
+Write-Host ''
