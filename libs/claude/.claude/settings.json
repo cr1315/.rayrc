@@ -1,5 +1,4 @@
 {
-  // model
   "model": "global.anthropic.claude-opus-5-5[1m]",
   "effortLevel": "high",
   "modelSettings": {
@@ -8,30 +7,25 @@
     }
   },
 
-  // permissions / behavior
   "permissions": {
     "defaultMode": "auto"
   },
   "respectGitignore": false,
 
-  // UI
   "tui": "fullscreen",
   "statusLine": {
     "type": "command",
     "command": "bash $HOME/.claude/statusline-command.sh"
   },
 
-  // plugins
   "enabledPlugins": {
     "skill-creator@claude-plugins-official": true
   },
 
-  // startup / update
   "autoUpdatesChannel": "latest",
   "autoDreamEnabled": true,
   "remoteControlAtStartup": false,
 
-  // auto compact
   "autoCompactWindow": 700000,
   "idleCompaction": true,
   "env": {
