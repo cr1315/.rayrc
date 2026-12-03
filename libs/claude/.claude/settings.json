@@ -1,5 +1,5 @@
 {
-  "model": "global.anthropic.claude-opus-5-5[1m]",
+  "model": "claude-opus-5-5",
   "effortLevel": "high",
   "modelSettings": {
     "claude-opus-5-5": {
@@ -12,6 +12,7 @@
   },
   "respectGitignore": false,
 
+  "theme": "dark-ansi",
   "tui": "fullscreen",
   "statusLine": {
     "type": "command",
