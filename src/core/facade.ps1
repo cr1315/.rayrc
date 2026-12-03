@@ -89,7 +89,7 @@ function __rayrc_module_error {
 
 ######################################################################
 #
-# PATH（main.ps1 / install.ps1 のどちらからでも使える。読み込みの最後に __rayrc_* ごと消える）
+# PATH とコマンドの解決（main.ps1 / install.ps1 のどちらからでも使える。読み込みの最後に __rayrc_* ごと消える）
 #
 ######################################################################
 
@@ -100,4 +100,30 @@ function __rayrc_path_prepend {
     if (@($env:PATH -split [regex]::Escape($sep)) -notcontains $Dir) {
         $env:PATH = $Dir + $sep + $env:PATH
     }
+}
+
+## __rayrc_resolve_exe <name>: <name> を起動するときに使う exe の絶対パス。見つからなければ何も返さない
+##   Scoop の shim（<scoop>\shims\<name>.exe）は実体を子プロセスとして起動し直すので、起動 1 回あたり約 0.35 s 余計にかかる。
+##   shim の隣にある <name>.shim の `path = "<実体>"` を読んで、実体があればそれを返す。
+##   次のときは PATH 上の Application（Get-Command）を返す:
+##     - .shim が無い（Scoop 以外で入れたもの、Scoop の .ps1 / .cmd の shim）
+##     - .shim に `args = ...` がある（実体を直接起動すると、shim が足す引数が落ちる。例: vim の view）
+##     - .shim の指す実体が無い
+function __rayrc_resolve_exe {
+    param([Parameter(Mandatory = $true)][string]$Name)
+    $scoopRoot = if ($env:SCOOP) { $env:SCOOP } else { Join-Path $HOME 'scoop' }
+    $shim = Join-Path $scoopRoot "shims\$Name.shim"
+    if (Test-Path -LiteralPath $shim -PathType Leaf) {
+        $target = $null
+        $hasArgs = $false
+        foreach ($line in [IO.File]::ReadAllLines($shim)) {
+            if ($line -match '^\s*path\s*=\s*"?([^"]+?)"?\s*$') { $target = $Matches[1] }
+            elseif ($line -match '^\s*args\s*=') { $hasArgs = $true }
+        }
+        if ($target -and -not $hasArgs -and (Test-Path -LiteralPath $target -PathType Leaf)) {
+            return $target
+        }
+    }
+    $cmd = @(Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue)[0]
+    if ($cmd) { $cmd.Source }
 }

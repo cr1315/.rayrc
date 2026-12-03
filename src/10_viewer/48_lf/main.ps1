@@ -4,16 +4,12 @@
 #   - previewer      : lfrc では絶対パスを組み立てられないので -command で渡す
 #   - marks / history: LF_DATA_HOME で libs/viewer/lf/data (gitignore 済み) に置く
 
-# 1. lf.exe の実体パスを解決（fzf と同じく Scoop の shim を経由せず直接起動する）
-$scoopRoot = if ($env:SCOOP) { $env:SCOOP } else { Join-Path $HOME 'scoop' }
-$lfExe = Join-Path $scoopRoot 'apps\lf\current\lf.exe'
-if (-not (Test-Path -LiteralPath $lfExe -PathType Leaf)) {
-    $lfExe = (Get-Command lf.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-}
+# 1. lf.exe の実体パスを解決（fzf と同じく Scoop の shim を経由せず直接起動する。__rayrc_resolve_exe を参照）
+$lfExe = __rayrc_resolve_exe lf
 
 # 未インストールなら何も定義しない（Ctrl + O も素の PSReadLine のまま）
 if (-not $lfExe) {
-    Remove-Variable scoopRoot, lfExe
+    Remove-Variable lfExe
     return
 }
 
@@ -39,7 +35,7 @@ ${function:lf} = {
     }
 }.GetNewClosure()
 
-Remove-Variable scoopRoot, lfExe, lfDir, lfConfigHome, lfDataHome, lfConfig, lfPreviewer
+Remove-Variable lfExe, lfDir, lfConfigHome, lfDataHome, lfConfig, lfPreviewer
 
 # 3. lfcd: lf 終了時のディレクトリへ cd する（libs/viewer/lf/config/templates/lfcd.ps1 相当）
 function lfcd {
