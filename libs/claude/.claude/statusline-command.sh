@@ -1,61 +1,44 @@
 #!/usr/bin/env bash
+# Claude Code statusLine: "<repo>: <rel path> | <used%> (<used>/<window>)"
+# context_window.used_percentage is null until the session's first API response;
+# context_window_size is always present, so the window size is shown regardless.
 input=$(cat)
-cwd=$(echo "$input" | jq -r '.cwd')
-total_tokens=$(echo "$input" | jq -r '.context_window.context_window_size // empty')
-used_pct=$(echo "$input" | jq -r '.context_window.used_percentage // empty')
-total_input=$(echo "$input" | jq -r '.context_window.total_input_tokens // 0')
-total_output=$(echo "$input" | jq -r '.context_window.total_output_tokens // 0')
 
-# Try to find git root
+# \x1f (not tab): tab is IFS whitespace, so an empty field would collapse and shift the rest
+IFS=$'\x1f' read -r cwd window_size used_pct used_tokens < <(
+    printf '%s' "$input" | jq -r '[
+        (.cwd // ""),
+        (.context_window.context_window_size // ""),
+        (.context_window.used_percentage // ""),
+        (.context_window.total_input_tokens // 0)
+    ] | map(tostring) | join("\u001f")'
+)
+
+# 1234 -> 1K, 1234567 -> 1M
+human() {
+    if [ "$1" -ge 1000000 ]; then
+        printf '%sM' "$(($1 / 1000000))"
+    elif [ "$1" -ge 1000 ]; then
+        printf '%sK' "$(($1 / 1000))"
+    else
+        printf '%s' "$1"
+    fi
+}
+
 git_root=$(cd "$cwd" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null)
-
 if [ -n "$git_root" ]; then
-    # Inside a git repository
-    repo_name=$(basename "$git_root")
-
-    # Calculate relative path from git root to cwd
     if [ "$cwd" = "$git_root" ]; then
         rel_path="."
     else
-        rel_path="${cwd#$git_root/}"
+        rel_path="${cwd#"$git_root"/}"
     fi
-
-    location="${repo_name}: ${rel_path}"
+    location="$(basename "$git_root"): ${rel_path}"
 else
-    # Outside git repository - show full path
     location="${cwd}"
 fi
 
-# Add token usage if available
-if [ -n "$total_tokens" ] && [ -n "$used_pct" ] && [ "$total_tokens" != "null" ] && [ "$used_pct" != "null" ]; then
-    used_tokens=$((total_input + total_output))
-
-    # Format numbers with K/M suffix
-    if [ $used_tokens -ge 1000000 ]; then
-        used_display="$((used_tokens / 1000000))M"
-    elif [ $used_tokens -ge 1000 ]; then
-        used_display="$((used_tokens / 1000))K"
-    else
-        used_display="${used_tokens}"
-    fi
-
-    if [ $total_tokens -ge 1000000 ]; then
-        total_display="$((total_tokens / 1000000))M"
-    elif [ $total_tokens -ge 1000 ]; then
-        total_display="$((total_tokens / 1000))K"
-    else
-        total_display="${total_tokens}"
-    fi
-
-    token_info="${used_pct}% (${used_display}/${total_display})"
-
-    # Get terminal width (default to 80 if not available)
-    term_width=${COLUMNS:-$(tput cols 2>/dev/null || echo 80)}
-
-    # Calculate padding needed
-    token_len=${#token_info}
-
-    printf "%-*s%*s" "$((term_width - token_len))" "$location" "$token_len" "$token_info"
+if [ -n "$window_size" ]; then
+    printf '%s | %s%% (%s/%s)' "$location" "${used_pct:---}" "$(human "${used_tokens:-0}")" "$(human "$window_size")"
 else
-    printf "%s" "$location"
+    printf '%s' "$location"
 fi
