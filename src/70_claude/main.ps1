@@ -31,8 +31,10 @@ if (Test-Path -LiteralPath (Join-Path $__rayrc_claude_bin 'claude.exe')) {
 
 if (Get-Command claude -CommandType Application -ErrorAction SilentlyContinue) {
   ## use_bedrock は install.ps1 が作る。~/.use_bedrock は手で置く上書き用
+  ## model も Bedrock のときだけ環境変数で決める（main.sh を参照）
   if ((Test-Path -LiteralPath (Join-Path $__rayrc_data_dir 'use_bedrock')) -or
       (Test-Path -LiteralPath (Join-Path $HOME '.use_bedrock'))) {
     $env:CLAUDE_CODE_USE_BEDROCK = '1'
+    $env:ANTHROPIC_MODEL = 'global.anthropic.claude-opus-5-5[1m]'
   }
 }

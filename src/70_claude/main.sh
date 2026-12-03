@@ -36,8 +36,11 @@ __rayrc_main() {
     __rayrc_module_common_setup
 
     ## use_bedrock is created by install.sh; ~/.use_bedrock is a manual override
+    ## The model is set here, only with Bedrock, not by "model" in settings.json: a Bedrock ID is
+    ## invalid elsewhere, and /model rewrites that key. ANTHROPIC_MODEL outranks it at startup.
     if [[ -e "${__rayrc_data_dir}/use_bedrock" || -e "${HOME}/.use_bedrock" ]]; then
         export CLAUDE_CODE_USE_BEDROCK=1
+        export ANTHROPIC_MODEL='global.anthropic.claude-opus-5-5[1m]'
     fi
 
 }
