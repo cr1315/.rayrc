@@ -40,7 +40,7 @@ __rayrc_install() {
     ##   https://www.youtube.com/watch?v=2c8wK2jkcIA
     __rayrc_git_config_ensure pull.rebase false
 
-    __rayrc_git_config_ensure credential.helper store
+    __rayrc_git_config_ensure credential.helper cache
 
     ## リモートのブランチから作ったとき、名前が同じ場合だけ追跡先を自動で付けるようになります。
     __rayrc_git_config_ensure branch.autoSetupMerge simple
