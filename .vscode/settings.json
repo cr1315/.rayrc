@@ -11,5 +11,9 @@
     "editor.tabSize": 4,
     "editor.insertSpaces": true,
     "editor.detectIndentation": false
+  },
+  // *.ps1 / *.psm1 / *.psd1: UTF-8 with BOM (the same as .editorconfig, for VS Code without the EditorConfig extension)
+  "[powershell]": {
+    "files.encoding": "utf8bom"
   }
 }
