@@ -1,4 +1,4 @@
-function ssh() {
+﻿function ssh() {
   $ssh_bin = (gcm -type "Application" ssh).path
 
   ## shortcut

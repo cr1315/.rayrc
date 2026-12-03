@@ -1,4 +1,4 @@
-$stgOvpn = "2700_downloaded-client-config-tcpver"
+﻿$stgOvpn = "2700_downloaded-client-config-tcpver"
 $devOvpn = "arise-cdx"
 
 

@@ -1,1 +1,1 @@
-## ln -snf settings.json $VSCODE_CONFIG_DIR/settings.json
+﻿## ln -snf settings.json $VSCODE_CONFIG_DIR/settings.json

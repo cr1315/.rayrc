@@ -1,4 +1,4 @@
-######################################################################
+﻿######################################################################
 #
 # Entry for Windows: install the modules and register .rayrc in the PowerShell profile
 #

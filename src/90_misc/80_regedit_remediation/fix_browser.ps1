@@ -1,4 +1,4 @@
-
+﻿
 
 $Logfile = "C:\Users\taihang.lei\AppData\Local\Temp\regedit_remediation.log"
 Add-content $LogFile -value ""

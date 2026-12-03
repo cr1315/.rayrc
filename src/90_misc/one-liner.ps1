@@ -1,4 +1,4 @@
-
+﻿
 # POWERSHELL
 
 ## list all routes for up link
