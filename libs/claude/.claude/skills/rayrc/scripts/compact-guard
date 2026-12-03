@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# compact-guard — rayrc plugin / Claude Code hook
+#   1) auto-compaction をターンの agentic loop 中は先送りし、ターン境界で通す
+#   2) 圧縮時に transcript を退避し、世代別要約の指示 (prompts/compact-directives.md) を渡す
+#   3) ターンごとの context 増分を記録し、autoCompactWindow を勘でなく実測から導く
+#
+# Hook:   compact-guard <mark|clear|stop|precompact>   (hook JSON on stdin; hooks/hooks.json から呼ばれる)
+# Manual: compact-guard report
+#
+# Contract
+#   mark        agentic loop が動いている        (PreToolUse, PostToolBatch)
+#   clear       ターン境界                        (SessionStart, UserPromptSubmit, StopFailure)
+#   stop        clear + ターン終了時の context 量を記録 (Stop)
+#   precompact  auto ∧ main thread ∧ marker fresh ∧ 推定 < CG_CEILING → exit 2 (先送り)
+#               それ以外 → transcript 退避, 指示を stdout, exit 0
+#   不明な状態（session id なし・transcript 読めない・parse 失敗）は必ず「圧縮を通す」側に倒す。
+#   先送りを取りこぼすのは許容、セッションを詰まらせるのは不可。
+#
+# Ownership
+#   mechanism（この script・hooks・prompt）は plugin が持つ。
+#   policy（autoCompactWindow, idleCompaction, CG_* の値）は ~/.claude/settings.json が持つ。
+#   runtime state は plugin の外（XDG state）。hook からも手動 report からも同じ場所に解決される。
+set -o pipefail
+
+: "${CG_HOME:=${XDG_STATE_HOME:-$HOME/.local/state}/rayrc/compact-guard}"
+: "${CG_CEILING:=900000}"      # ターン中に先送りしてよい上限（推定トークン）
+: "${CG_MARK_TTL_MIN:=30}"     # これより古い marker = 生きた agentic loop なし
+: "${CG_ARCHIVE_DAYS:=14}"     # transcript 退避の保持日数
+: "${CG_BUFFER:=33000}"        # autoCompactWindow と発動点の差（report の計算用）
+: "${CG_DEBUG:=0}"             # 1 = hook 入力の生 JSON を $CG_HOME/debug に保存
+self=$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")
+: "${CG_DIRECTIVES:=$(dirname -- "$self")/../prompts/compact-directives.md}"
+
+now=$(date +%Y-%m-%dT%H:%M:%S%z)
+cmd=${1:-}
+
+log() {  # ts sid cmd trigger decision value
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "${sid:--}" "$cmd" "${trigger:--}" "${1:--}" "${2:--}" \
+    >>"$CG_HOME/events.tsv" 2>/dev/null
+}
+
+rev_cat() { if command -v tac >/dev/null 2>&1; then tac -- "$1"; else tail -r -- "$1"; fi; }
+
+# context ≈ 直近の main thread assistant の usage 合計 + その後ろに追記された bytes / 3
+# bytes/3 は JSON の冗長さで過大評価になる = 圧縮を通す側に倒れる（安全側）
+estimate_tokens() {
+  local tp=$1 tail line u
+  [[ -n $tp && -r $tp ]] || return 0
+  { read -r tail && read -r line; } < <(
+    LC_ALL=C rev_cat "$tp" 2>/dev/null | LC_ALL=C awk '
+      /"type":"assistant"/ && /"usage":/ && !/"isSidechain":true/ { print t+0; print; exit }
+      { t += length($0) + 1 }') || return 0
+  u=$(jq -r '.message.usage // empty
+             | (.input_tokens//0) + (.cache_creation_input_tokens//0)
+             + (.cache_read_input_tokens//0) + (.output_tokens//0)' <<<"$line" 2>/dev/null)
+  [[ $u =~ ^[0-9]+$ ]] || return 0
+  printf '%d\n' $(( u + tail / 3 ))
+}
+
+marker_fresh() {
+  [[ -f $marker ]] && [[ -n $(find "$marker" -mmin "-$CG_MARK_TTL_MIN" 2>/dev/null) ]]
+}
+
+archive_transcript() {
+  [[ -n $tp && -r $tp ]] || return 0
+  local dst="$CG_HOME/archive/${sid_safe:-nosession}-$(date +%Y%m%dT%H%M%S).jsonl"
+  cp -- "$tp" "$dst" 2>/dev/null && printf '%s\n' "$dst"
+  find "$CG_HOME/archive" -type f -name '*.jsonl' -mtime +"$CG_ARCHIVE_DAYS" -delete 2>/dev/null
+  return 0
+}
+
+emit_directives() {
+  [[ -r $CG_DIRECTIVES ]] || { log no_directives "$CG_DIRECTIVES"; return 0; }
+  local t out
+  t=$(<"$CG_DIRECTIVES")
+  out=${t//"{{ARCHIVE_PATH}}"/"$1"}
+  printf '%s\n' "$out"
+}
+
+precompact() {
+  local used decision archive
+  used=$(estimate_tokens "$tp")
+  if [[ $trigger == auto && -z $agent && -n $sid ]] && marker_fresh; then
+    if [[ -n $used ]] && (( used < CG_CEILING )); then
+      log defer "$used"
+      printf 'compact-guard: turn in progress (~%s < %s tokens); auto-compaction deferred to turn boundary\n' \
+        "$used" "$CG_CEILING" >&2
+      exit 2
+    fi
+    decision=${used:+allow_ceiling}; decision=${decision:-allow_unknown}
+  else
+    decision=allow
+  fi
+  archive=$(archive_transcript)
+  log "$decision" "${used:-unknown}"
+  emit_directives "${archive:-unavailable}"
+  exit 0
+}
+
+# ターン増分: 同一 session の turn_end 間の差。圧縮（allow*）を挟んだら起点をリセット。
+# 推奨 W: 発動点 T = W - buffer、ターン中の余白 = C - T >= p95  ⇒  W = C - p95 + buffer
+report() {
+  local f="$CG_HOME/events.tsv"
+  [[ -r $f ]] || { echo "no data: $f"; return 0; }
+  awk -F'\t' '
+    $3=="stop" && $5=="turn_end" && $6 ~ /^[0-9]+$/ {
+      if ($2 in prev) { g = $6 - prev[$2]; if (g > 0) print g }
+      prev[$2] = $6; next }
+    $3=="precompact" && $5 ~ /^allow/ { delete prev[$2] }' "$f" \
+  | sort -n \
+  | awk -v C="$CG_CEILING" -v B="$CG_BUFFER" '
+      function pct(q,  i) { i = int(q * NR + 0.999); if (i < 1) i = 1; if (i > NR) i = NR; return a[i] }
+      { a[NR] = $1 }
+      END {
+        if (!NR) { print "no turn data yet"; exit }
+        printf "turns=%d  p50=%d  p90=%d  p95=%d  max=%d\n", NR, pct(.5), pct(.9), pct(.95), a[NR]
+        w = C - pct(.95) + B; if (w > 1000000) w = 1000000; if (w < 100000) w = 100000
+        printf "suggested autoCompactWindow ~= %d  (ceiling %d - p95 + buffer %d)\n", w, C, B }'
+  awk -F'\t' '$3=="precompact"{n[$5]++} END{for(k in n) printf "precompact %-14s %d\n", k, n[k]}' "$f"
+}
+
+[[ $cmd == report ]] && { report; exit 0; }
+
+input=$(cat)
+mkdir -p "$CG_HOME/state" "$CG_HOME/archive" 2>/dev/null
+IFS=$'\x1f' read -r sid tp trigger agent event < <(
+  jq -r '[.session_id//"", .transcript_path//"", .trigger//"", .agent_id//"", .hook_event_name//""]
+         | map(tostring) | join("\u001f")' <<<"$input" 2>/dev/null)
+sid_safe=${sid//[^A-Za-z0-9_-]/_}
+marker="$CG_HOME/state/turn-active-$sid_safe"
+
+if [[ $CG_DEBUG == 1 ]]; then
+  mkdir -p "$CG_HOME/debug" 2>/dev/null
+  printf '%s\n' "$input" >"$CG_HOME/debug/${event:-$cmd}-$(date +%Y%m%dT%H%M%S)-$$.json" 2>/dev/null
+fi
+
+case $cmd in
+  mark)       [[ -n $sid ]] && touch -- "$marker" 2>/dev/null ;;
+  clear)      [[ -n $sid ]] && rm -f -- "$marker" ;;
+  stop)       [[ -n $sid ]] && rm -f -- "$marker"; log turn_end "$(estimate_tokens "$tp")" ;;
+  precompact) precompact ;;
+esac
+exit 0
