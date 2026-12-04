@@ -83,6 +83,18 @@ function __rayrc_link_dir {
     New-Item -ItemType $type -Path $Link -Target $Target | Out-Null
 }
 
+## __rayrc_backup_dir
+##   このモジュールの退避先 ~/.local/rayrc/backup/<data path>/（例: shell/netrc）を作り、そのパスを返す。
+##   bash / zsh の __rayrc_backup_dir（core/installer.{sh,zsh}）と同じ場所。新しい退避はここへ寄せる
+function __rayrc_backup_dir {
+    $dir = Join-Path $HOME '.local'
+    $dir = Join-Path $dir 'rayrc'
+    $dir = Join-Path $dir 'backup'
+    $dir = Join-Path $dir $__rayrc_data_dir.Substring($__rayrc_libs_dir.Length).TrimStart('\', '/')
+    New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null
+    $dir
+}
+
 ## __rayrc_backup_item <Path>: <Path>_rayrc_bkup_<timestamp> へ移す（無ければ何もしない）
 function __rayrc_backup_item {
     param([Parameter(Mandatory = $true)][string]$Path)

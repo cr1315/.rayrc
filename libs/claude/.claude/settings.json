@@ -1,24 +1,36 @@
 {
-  "respectGitignore": false,
-  "permissions": {
-    "defaultMode": "auto"
-  },
-  "model": "global.anthropic.claude-opus-5-5[1m]",
-  "statusLine": {
-    "type": "command",
-    "command": "bash $HOME/.claude/statusline-command.sh"
-  },
-  "enabledPlugins": {
-    "skill-creator@claude-plugins-official": true
-  },
+  "model": "claude-opus-5-5",
   "effortLevel": "high",
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "high"
     }
   },
+
+  "permissions": {
+    "defaultMode": "auto"
+  },
+  "respectGitignore": false,
+
+  "theme": "dark-ansi",
   "tui": "fullscreen",
+  "statusLine": {
+    "type": "command",
+    "command": "bash $HOME/.claude/statusline-command.sh"
+  },
+
+  "enabledPlugins": {
+    "skill-creator@claude-plugins-official": true
+  },
+
+  "autoUpdatesChannel": "latest",
   "autoDreamEnabled": true,
   "remoteControlAtStartup": false,
-  "autoUpdatesChannel": "latest"
+
+  "autoCompactWindow": 700000,
+  "idleCompaction": true,
+  "env": {
+    "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "400000",
+    "CG_CEILING": "900000"
+  }
 }

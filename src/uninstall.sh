@@ -91,6 +91,12 @@ __rayrc_delegate_entry() {
     __rayrc_delegate_uninstall
 }
 
+## the caller's errexit / nounset / pipefail are off while rayrc runs (see src/install.sh)
+__rayrc_caller_opts=()
+for __rayrc_caller_opt in errexit nounset pipefail; do
+    [[ -o "${__rayrc_caller_opt}" ]] && __rayrc_caller_opts+=("${__rayrc_caller_opt}")
+done
+set +o errexit +o nounset +o pipefail
 __rayrc_delegate_entry "$@"
 
 unset -f __rayrc_final_clear
@@ -99,3 +105,5 @@ unset -f __rayrc_delegate_uninstall
 unset -f "${__rayrc_core_fns[@]}"
 unset __rayrc_core_fns
 unset -f __rayrc_delegate_entry
+for __rayrc_caller_opt in "${__rayrc_caller_opts[@]}"; do set -o "${__rayrc_caller_opt}"; done
+unset __rayrc_caller_opt __rayrc_caller_opts

@@ -33,9 +33,17 @@ __rayrc_install() {
     fi
 
     ## probe Bedrock access only here, once per install; main.zsh just checks the marker
-    ## (probing on every shell startup piles up AccessDenied events in CloudTrail)
-    if command -v aws >&/dev/null && \
-       aws bedrock list-foundation-models --region ap-northeast-1 >&/dev/null; then
+    ## (probing on every shell startup piles up AccessDenied events in CloudTrail).
+    ## libs/bin is not on PATH during install: take 60_iac/60_aws's aws by its full path.
+    ## Probed only on EC2 with its instance role: an instance profile's role session name
+    ## is the instance id (assumed-role/<role>/i-...). get-caller-identity needs no
+    ## permission, so off EC2 (or without credentials) Bedrock is never asked.
+    local aws="${__rayrc_bin_dir}/aws"
+    [[ -x "${aws}" ]] || aws="${commands[aws]}"
+    if [[ -n "${aws}" ]] &&
+       [[ "$("${aws}" sts get-caller-identity --region ap-northeast-1 \
+            --query Arn --output text 2>/dev/null)" =~ :assumed-role/[^/]+/i-[0-9a-f]+$ ]] &&
+       "${aws}" bedrock list-foundation-models --region ap-northeast-1 >&/dev/null; then
         touch "${__rayrc_data_dir}/use_bedrock"
     else
         rm -f "${__rayrc_data_dir}/use_bedrock"

@@ -1,0 +1,6 @@
+{
+  "name": "rayrc",
+  "description": "Personal Claude Code tooling managed by rayrc: compaction guard hooks, compaction directives, and personal skills.",
+  "author": { "name": "cr1315.com" },
+  "defaultEnabled": true
+}

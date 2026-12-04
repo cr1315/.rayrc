@@ -40,8 +40,10 @@ __rayrc_main() {
     __rayrc_module_common_setup
 
     ## use_bedrock is created by install.zsh; ~/.use_bedrock is a manual override
+    ## the model too, only with Bedrock (see main.sh)
     if [[ -e "${__rayrc_data_dir}/use_bedrock" || -e "${HOME}/.use_bedrock" ]]; then
         export CLAUDE_CODE_USE_BEDROCK=1
+        export ANTHROPIC_MODEL='global.anthropic.claude-opus-5-5[1m]'
     fi
 }
 

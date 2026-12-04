@@ -1,4 +1,4 @@
-# Define the path to the RDS grace period registry key
+﻿# Define the path to the RDS grace period registry key
 $registryPath = "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\RCM\GracePeriod"
 
 # Check if the registry key exists

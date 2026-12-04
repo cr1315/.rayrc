@@ -22,7 +22,15 @@ __rayrc_main() {
 
     ## --use-on-cd switches Node by .node-version / .nvmrc / package.json;
     ## note that it does so by defining `alias cd=__fnmcd`.
-    eval "$(fnm env --shell bash --use-on-cd)"
+    ## Not in Claude Code: its shell snapshot keeps PATH and the alias but not
+    ## FNM_MULTISHELL_PATH, so the inherited one (another shell's link) no longer
+    ## matches PATH, and every `cd` into a package.json dir warns "The current
+    ## Node.js path is not on your PATH". Agents use the default version.
+    if [[ -n "${CLAUDECODE}" ]]; then
+        eval "$(fnm env --shell bash)"
+    else
+        eval "$(fnm env --shell bash --use-on-cd)"
+    fi
 
     ## ...and fnm never removes those per-shell links (symlinks to a Node version).
     ## Linux keeps them on tmpfs (/run/user/<uid>, gone at logout), macOS in

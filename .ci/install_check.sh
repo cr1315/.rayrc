@@ -9,8 +9,10 @@
 #   2. interactive     `<shell> -i` starts without unexpected stderr, every entry of libs/bin
 #                      resolves to libs/bin (it is prepended to PATH), and the smoke
 #                      commands run `--version` (catches a wrong arch / libc build)
-#   3. install again   the same as 1, and the rc file keeps exactly one managed block
-#   4. uninstall       exit 0, the managed block (and legacy lines) gone, $HOME/.rayrc gone
+#   3. install again   the same as 1, and the rc file keeps exactly one managed block;
+#                      from a caller under `set -euo pipefail`, which gets them back
+#   4. uninstall       exit 0, the managed block (and legacy lines) gone, $HOME/.rayrc gone;
+#                      from a strict caller too
 #
 # install's exit status reflects only the rc registration, not each module, so the
 # modules' failures are caught by their warn lines (__rayrc_log_warn prints them yellow).
@@ -52,7 +54,7 @@ allowed_interactive_stderr_zsh="can't change option: zle
 ^\[gitstatus\] "
 
 ## run `<cmd> --version` in the interactive shell (each must be in libs/bin)
-smoke_cmds='bat delta eza fd fzf jq rg yq'
+smoke_cmds='aws bat delta eza fd fzf jq rg yq'
 
 ######################################################################
 # args / guard
@@ -130,19 +132,26 @@ block_count() {
     grep -cxF '# >>> rayrc >>>' "${rc_file}"
 }
 
-## run_phase <name> <phase file>: source .rayrc/<phase> in a fresh shell from $HOME
+## run_phase <name> <phase file> [strict]: source .rayrc/<phase> in a fresh shell from $HOME
+##   strict: the caller runs under `set -euo pipefail` (a devcontainer / CI script), and
+##           a caller whose options rayrc did not hand back prints to stderr (= fails)
 run_phase() {
     local name="$1"
     local phase="$2"
-    (cd "${HOME}" && "${shell}" -c "source .rayrc/${phase}") \
+    local cmd="source .rayrc/${phase}"
+    if [[ "${3:-}" == strict ]]; then
+        cmd="set -euo pipefail; ${cmd}"
+        cmd="${cmd}; [[ -o errexit && -o nounset && -o pipefail ]] || echo 'caller options not restored' >&2"
+    fi
+    (cd "${HOME}" && "${shell}" -c "${cmd}") \
         >"${work}/${name}.out" 2>"${work}/${name}.err"
 }
 
-## check_install <name>: steps 1 / 3 (the parts they share)
+## check_install <name> [strict]: steps 1 / 3 (the parts they share)
 check_install() {
     local name="$1"
     local rc
-    run_phase "${name}" install
+    run_phase "${name}" install "${2:-}"
     rc=$?
     show "${name}: stdout" "${work}/${name}.out"
     show "${name}: stderr" "${work}/${name}.err"
@@ -253,9 +262,9 @@ for c in ${smoke_cmds}; do
 done
 
 ######################################################################
-# 3. install again (idempotency)
+# 3. install again (idempotency, from a strict caller)
 ######################################################################
-check_install install2
+check_install install2 strict
 
 if [[ "$(block_count)" -eq 1 ]]; then
     pass "install2: still one managed block in ${rc_file}"
@@ -264,9 +273,9 @@ else
 fi
 
 ######################################################################
-# 4. uninstall
+# 4. uninstall (from a strict caller)
 ######################################################################
-run_phase uninstall uninstall
+run_phase uninstall uninstall strict
 rc=$?
 show "uninstall: stdout" "${work}/uninstall.out"
 show "uninstall: stderr" "${work}/uninstall.err"

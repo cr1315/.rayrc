@@ -1,4 +1,4 @@
-# aliases
+﻿# aliases
 sal ll ls
 sal grep sls
 

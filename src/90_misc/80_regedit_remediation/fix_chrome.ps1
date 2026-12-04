@@ -1,4 +1,4 @@
-
+﻿
 # https://chromeenterprise.google/policies/#ExtensionSettings
 
 remove-Item HKLM:\Software\Policies\Google\Chrome\ExtensionInstallBlocklist

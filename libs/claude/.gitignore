@@ -5,14 +5,18 @@
 !.claude/CLAUDE.md
 !.claude/settings.json
 !.claude/statusline-command.sh
+
+## plugins folder
 !.claude/plugins/
 .claude/plugins/*
 # !.claude/plugins/installed_plugins.json
 # !.claude/plugins/blocklist.json
 
 ## user-level skills
-!.claude/skills/show-me/
-!.claude/skills/remote-inquiry/
+# re-include the parent dir first: git cannot re-include a path whose parent is excluded
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/rayrc/
 
 
 ## __rayrc personal memories
