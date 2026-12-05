@@ -343,6 +343,15 @@ EOF
     __rayrc_t_check "起動モード：lf の中で作る → 0、out/ に入っている" \
         eval '[[ $code -eq 0 && -f "/tmp/lfscp-${tag}-packed/out/r2.bundle" ]]'
 
+    __rayrc_t_launch startfile -o "/tmp/lfscp-${tag}-startfile" -s "${tmp}/r1/a.txt"
+    log="${FAKE_LF_LOG}.args"
+    __rayrc_t_check "起動モード：-s にファイル → そのまま lf に渡す（lf が親で開いてカーソルを置く）" \
+        eval '[[ $code -eq 2 ]] && [[ "$(tail -n 1 "$log")" == "${tmp}/r1/a.txt" ]]'
+
+    __rayrc_t_launch startmissing -o "/tmp/lfscp-${tag}-startmissing" -s "${tmp}/nonexistent"
+    __rayrc_t_check "起動モード：-s が存在しない → 1、セッションを作らない" \
+        eval '[[ $code -eq 1 && ! -e "/tmp/lfscp-${tag}-startmissing" && ! -e "${FAKE_LF_LOG}.args" ]] && grep -q "開始の場所がない" "$log"'
+
     __rayrc_t_launch exists -o "/tmp/lfscp-${tag}-new" -s "${tmp}/r1"
     __rayrc_t_check "起動モード：セッションのフォルダが既にある → 1（-p を使っていない）" \
         eval '[[ $code -eq 1 && ! -e "${FAKE_LF_LOG}.args" ]] && grep -q "セッションフォルダを作れない" "$log"'
