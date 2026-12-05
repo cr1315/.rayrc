@@ -75,11 +75,20 @@ try {
         }
     }
 
-    ## ---------- lfscp：偽の ssh.exe / scp.exe ----------
-    ##   FakeSshT：ssh.exe -t の終了コード。FakeScp：scp.exe がコピー先に置くファイル名（$null なら失敗）
+    ## ---------- lfscp：偽の ssh.exe / scp.exe / lf ----------
+    ##   FakeSshT：ssh.exe -t の終了コード。FakeSshRm / FakeSshLand：rm / land の終了コード
+    ##   FakeScp：下りで scp.exe がコピー先に置くファイル名（$null なら失敗）。FakeScpUp：上りの scp.exe の終了コード
+    ##   FakeLfPack：lf の中で作るもの（かごに置くファイル名）。FakeLfExit：lf の終了コード
     $script:calls = @()
     $script:FakeSshT = 0
+    $script:FakeSshRm = 0
+    $script:FakeSshLand = 0
     $script:FakeScp = @('a.bundle')
+    $script:FakeScpUp = 0
+    $script:FakeLfPack = @()
+    $script:FakeLfExit = 0
+    $script:lfArgs = @()
+    $script:lfEnv = @()
     function ssh.exe {
         $script:calls += , (@('ssh') + $args)
         if ($args[0] -eq '-G') {
@@ -91,11 +100,24 @@ try {
             $global:LASTEXITCODE = $script:FakeSshT
             return
         }
+        if ("$($args[1])" -match '^rm ') {
+            $global:LASTEXITCODE = $script:FakeSshRm
+            return
+        }
+        if ("$($args[1])" -match ' land ') {
+            '  landed'
+            $global:LASTEXITCODE = $script:FakeSshLand
+            return
+        }
         $global:LASTEXITCODE = 0
     }
     function scp.exe {
         $script:calls += , (@('scp') + $args)
         $to = $args[-1]
+        if ($to -match '^[^:\\/]{2,}:') {
+            $global:LASTEXITCODE = $script:FakeScpUp
+            return
+        }
         if ($null -eq $script:FakeScp) {
             $global:LASTEXITCODE = 1
             return
@@ -106,10 +128,18 @@ try {
         }
         $global:LASTEXITCODE = 0
     }
+    function lf {
+        $script:lfArgs = @($args)
+        $script:lfEnv = @($env:LFSCP_SESSION, $env:LFSCP_SELF)
+        foreach ($n in $script:FakeLfPack) {
+            Set-Content -LiteralPath (Join-Path $env:LFSCP_SESSION "out\$n") -Value 'x'
+        }
+        $global:LASTEXITCODE = $script:FakeLfExit
+    }
     function Invoke-Lfscp {
         $script:calls = @()
         $ev = $null
-        $out = lfscp @args -ErrorVariable ev -ErrorAction SilentlyContinue 6>&1
+        $out = lfscp @args -ErrorVariable ev -ErrorAction SilentlyContinue 3>&1 6>&1
         $script:log = (@($out | ForEach-Object { "$_" }) + @($ev | ForEach-Object { "error: $_" }) + @($script:calls | ForEach-Object { "call: $($_ -join ' ')" })) -join "`n"
     }
     function Test-NoConnect { @($script:calls | Where-Object { $_[0] -ne 'ssh' -or $_[1] -ne '-G' }).Count -eq 0 }
@@ -183,6 +213,100 @@ try {
             }
         }
         $script:FakeSshT = 0
+
+        ## 上り
+        $here = (Resolve-Path -LiteralPath $script:tmp).ProviderPath
+        function Get-Calls { param([string]$Kind, [string]$Pattern) @($script:calls | Where-Object { $_[0] -eq $Kind -and "$($_[-1])" -match $Pattern }) }
+        function Remove-KeptSession { if ($script:lfEnv.Count -gt 0 -and $script:lfEnv[0] -and (Test-Path -LiteralPath $script:lfEnv[0])) { Remove-Item -LiteralPath $script:lfEnv[0] -Recurse -Force } }
+
+        $script:FakeLfPack = @()
+        Invoke-Lfscp . ec2-dev:~/in
+        Test-Check '上り：lf に session.windows.lfrc・go・開始位置（絶対パス）を渡し、LFSCP_* は lf の間だけ設定する' {
+            $sess = $script:lfEnv[0]
+            $script:lfArgs.Count -eq 5 -and $script:lfArgs[0] -eq '-command' -and
+            $script:lfArgs[1] -eq "source '$(Join-Path $script:ctl 'session.windows.lfrc')'" -and
+            $script:lfArgs[3] -eq "map go cd '$sess\out'" -and $script:lfArgs[4] -eq $here -and
+            $sess -eq (Join-Path $env:TEMP ($sess -replace '^.*\\', '')) -and $sess -match '\\lfscp-\d{8}-\d{6}-\d{4}$' -and
+            $script:lfEnv[1] -eq (Join-Path $script:ctl 'lfscp.ps1') -and -not $env:LFSCP_SESSION -and -not $env:LFSCP_SELF
+        }
+        Test-Check '上り：かごが空 → 接続せず、手元のセッションを消す' {
+            $script:log -match 'かごが空' -and (Test-NoConnect) -and -not (Test-Path -LiteralPath $script:lfEnv[0])
+        }
+
+        $script:FakeLfPack = @('a.zip', 'b.tar.gz')
+        Invoke-Lfscp . ec2-dev:~/in
+        Test-Check '上り：かごを scp で /tmp/lfscp-<user>-<ID>（ID は手元と同じ）へ、land で先へ、手元のセッションを消す' {
+            $sess = $script:lfEnv[0]
+            $id = $sess -replace '^.*\\lfscp-', ''
+            $scp = @(Get-Calls scp '.')
+            $land = @(Get-Calls ssh ' land ')
+            $scp.Count -eq 1 -and $scp[0][2] -eq "$sess\out" -and $scp[0][3] -eq "ec2-dev:/tmp/lfscp-ec2-user-$id" -and
+            $land.Count -eq 1 -and $land[0][1] -eq 'ec2-dev' -and
+            $land[0][2] -eq "~/.rayrc/src/10_viewer/48_lfscp/lfscp land -i /tmp/lfscp-ec2-user-$id -d ~/in" -and
+            $script:log -match '送ったもの（2 件）：ec2-dev:~/in' -and $script:log -match 'landed' -and
+            -not (Test-Path -LiteralPath $sess)
+        }
+
+        Invoke-Lfscp afile ec2-dev: -RayrcDir /opt/rayrc
+        Test-Check '上り：元がファイル → lf に渡す、先が空 → ~、-RayrcDir' {
+            $land = @(Get-Calls ssh ' land ')
+            $script:lfArgs[4] -eq (Join-Path $here 'afile') -and $land.Count -eq 1 -and $land[0][2] -match '^/opt/rayrc/src/10_viewer/48_lfscp/lfscp land -i \S+ -d ~$'
+        }
+
+        Invoke-Lfscp . ec2-dev:~/in -KeepSession
+        Test-Check '上り：-KeepSession → 成功しても手元のかごを残す' { (Test-Path -LiteralPath "$($script:lfEnv[0])\out\a.zip") -and $script:log -match '手元のかごは残しています' }
+        Remove-KeptSession
+
+        $script:FakeScpUp = 1
+        Invoke-Lfscp . ec2-dev:~/in
+        Test-Check '上り：運搬に失敗 → 3 回（2 回目からは前に半端なコピー先を消す）、land しない、手元のかごを残して運び直しのコマンド' {
+            @(Get-Calls scp '.').Count -eq 3 -and @(Get-Calls ssh '^rm -rf -- /tmp/lfscp-ec2-user-').Count -eq 2 -and
+            @(Get-Calls ssh ' land ').Count -eq 0 -and (Test-Path -LiteralPath "$($script:lfEnv[0])\out\a.zip") -and $script:log -match '運び直すとき'
+        }
+        Remove-KeptSession
+        $script:FakeSshRm = 1
+        Invoke-Lfscp . ec2-dev:~/in
+        Test-Check '上り：半端なコピー先を消せない → そこで試すのをやめる（1 段深く入れない）' {
+            @(Get-Calls scp '.').Count -eq 1 -and @(Get-Calls ssh '^rm ').Count -eq 1 -and @(Get-Calls ssh ' land ').Count -eq 0 -and
+            (Test-Path -LiteralPath "$($script:lfEnv[0])\out") -and $script:log -match '試すのをやめます'
+        }
+        Remove-KeptSession
+        $script:FakeScpUp = 0
+        $script:FakeSshRm = 0
+
+        foreach ($pair in @(@(1, '着地に失敗'), @(127, 'git pull'), @(255, '接続できません'))) {
+            $script:FakeSshLand = $pair[0]
+            Invoke-Lfscp . ec2-dev:~/in
+            $expect = $pair
+            Test-Check "上り：land の終了 $($pair[0]) → エラー、手元のかごを残し、やり直しのコマンド" {
+                $script:log -match $expect[1] -and (Test-Path -LiteralPath "$($script:lfEnv[0])\out\a.zip") -and $script:log -match '着地をやり直すとき'
+            }
+            Remove-KeptSession
+        }
+        $script:FakeSshLand = 0
+
+        $script:FakeLfExit = 2
+        Invoke-Lfscp . ec2-dev:~/in
+        Test-Check '上り：lf が異常終了 → エラー、接続しない、手元のセッションを消す' {
+            $script:log -match 'lf が異常終了' -and (Test-NoConnect) -and -not (Test-Path -LiteralPath $script:lfEnv[0])
+        }
+        $script:FakeLfExit = 0
+
+        $script:lfArgs = @()
+        Invoke-Lfscp nonexistent ec2-dev:~/in
+        Test-Check '上り：手元の元が無い → エラー、lf を開かず接続しない' { $script:log -match '元がありません' -and $script:lfArgs.Count -eq 0 -and (Test-NoConnect) }
+
+        $lfDef = ${function:lf}
+        Remove-Item -LiteralPath function:lf
+        Invoke-Lfscp . ec2-dev:~/in
+        Set-Item -LiteralPath function:lf -Value $lfDef
+        Test-Check '上り：lf 関数が無い → 手元の lf が要ると出して止める' { $script:log -match '手元の lf が要ります' -and $script:calls.Count -eq 0 }
+
+        function Get-RayrcSshHost { 'e' }
+        Invoke-Lfscp :~/w .
+        Remove-Item -LiteralPath function:Get-RayrcSshHost
+        Test-Check 'lfscp：fzf で選んだ Host が 1 文字 → scp.exe がドライブと読むので拒否' { $script:log -match '1 文字のホスト名' -and (Test-NoConnect) }
+        $script:FakeLfPack = @()
     }
     finally {
         Pop-Location
