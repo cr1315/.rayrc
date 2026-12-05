@@ -24,28 +24,27 @@
 ##     非対話の ssh では PATH が効かず、install 前の git pull 直後でも動かすため
 ######################################################################
 
-## out/ をまだ無い名前のステージングへ運ぶ。成功したときだけ $Staging が残る
-##   コピー先が存在しないと scp -r はそのフォルダを作って out/ の中身を入れる（ワイルドカードを使わない）
+## フォルダ $From を、まだ無い名前 $To へ運ぶ（scp の書き方。リモートは host:path）。成功したときだけ $To が残る
+##   コピー先が存在しないと scp -r はそのフォルダを作って中身を入れる（ワイルドカードを使わない）
 ##   rsync などに差し替えるときは、この関数の中だけを変える
 ##   値を返さないのは、式の中で呼ぶと scp.exe の標準出力が取り込まれ、進み具合が端末に出なくなるため
 ##   （文として呼べば、scp.exe はそのまま端末に書く）
-function Invoke-LfscpFetch {
+function Invoke-LfscpCopy {
     param(
-        [Parameter(Mandatory = $true)][string]$SshHost,
-        [Parameter(Mandatory = $true)][string]$Session,
-        [Parameter(Mandatory = $true)][string]$Staging,
+        [Parameter(Mandatory = $true)][string]$From,
+        [Parameter(Mandatory = $true)][string]$To,
         [int]$Attempts = 3,
         [int]$WaitSeconds = 3
     )
 
     for ($i = 1; $i -le $Attempts; $i++) {
-        if (Test-Path -LiteralPath $Staging) {
-            Remove-Item -LiteralPath $Staging -Recurse -Force
+        if (Test-Path -LiteralPath $To) {
+            Remove-Item -LiteralPath $To -Recurse -Force
         }
-        Write-Host "& scp.exe -r '${SshHost}:$Session/out' '$Staging'"
-        & scp.exe -r "${SshHost}:$Session/out" $Staging
+        Write-Host "& scp.exe -r '$From' '$To'"
+        & scp.exe -r $From $To
         $code = $LASTEXITCODE
-        if ($code -eq 0 -and (Test-Path -LiteralPath $Staging -PathType Container)) {
+        if ($code -eq 0 -and (Test-Path -LiteralPath $To -PathType Container)) {
             return
         }
         Write-Warning "scp.exe に失敗しました（終了コード $code、$i / $Attempts 回目）"
@@ -54,8 +53,8 @@ function Invoke-LfscpFetch {
         }
     }
 
-    if (Test-Path -LiteralPath $Staging) {
-        Remove-Item -LiteralPath $Staging -Recurse -Force
+    if (Test-Path -LiteralPath $To) {
+        Remove-Item -LiteralPath $To -Recurse -Force
     }
 }
 
@@ -150,7 +149,7 @@ function lfscp {
         }
 
         ## 4. 取得。失敗し続けたらリモートを残し、取り直しのコマンドを出す
-        Invoke-LfscpFetch -SshHost $sshHost -Session $session -Staging $staging
+        Invoke-LfscpCopy -From "${sshHost}:$session/out" -To $staging
         if (-not (Test-Path -LiteralPath $staging -PathType Container)) {
             $keep = $true
             Write-Error "取得に失敗しました。リモートのセッションを残しています（24 時間後に自動で消えます）"
