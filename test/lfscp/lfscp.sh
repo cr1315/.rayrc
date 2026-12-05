@@ -376,6 +376,89 @@ EOF
     __rayrc_t_check "起動モード：端末なし → 1、セッションを作らない" \
         eval '[[ $code -eq 1 && ! -e "/tmp/lfscp-${tag}-notty" ]] && grep -q "端末がない" "$log"'
 
+    ## ---------- land ----------
+    __rayrc_t_staging() { # <name> <files...> : /tmp/lfscp-<tag>-<name> にステージングを作る（中身はファイル名）
+        local st="/tmp/lfscp-${tag}-$1" f
+        shift
+        rm -rf -- "$st"
+        mkdir -p -- "$st"
+        for f in "$@"; do
+            printf '%s\n' "$f" >"${st}/${f}"
+        done
+    }
+    __rayrc_t_land() { # <case> <land の引数...> : $code と $log を残す
+        log="${tmp}/log_land_$1"
+        shift
+        "$bin" land "$@" >"$log" 2>&1
+        code=$?
+    }
+    __rayrc_t_noparts() { # <dir> : 一時名 .<名前>.lfscp-part が残っていない
+        local f
+        for f in "$1"/.*.lfscp-part; do
+            [[ -e "$f" ]] && return 1
+        done
+        return 0
+    }
+
+    __rayrc_t_staging land1 a.bundle "b c.tar.gz" .env
+    __rayrc_t_land new -i "/tmp/lfscp-${tag}-land1" -d "${tmp}/in/deep"
+    __rayrc_t_check "land：先が無ければ作り、中身が移り（空白・. で始まる名前も）、ステージングが消える" \
+        eval '[[ $code -eq 0 && ! -e "/tmp/lfscp-${tag}-land1" && $(__rayrc_t_count "${tmp}/in/deep") -eq 3 ]] && [[ "$(cat "${tmp}/in/deep/b c.tar.gz")" == "b c.tar.gz" ]] && grep -qx "  a.bundle  9B" "$log" && __rayrc_t_noparts "${tmp}/in/deep"'
+
+    __rayrc_t_staging land2 a.bundle new.zip
+    __rayrc_t_land over -i "/tmp/lfscp-${tag}-land2" -d "${tmp}/in/deep/"
+    __rayrc_t_check "land：同じ名前は上書きして印、新しいものは印なし" \
+        eval '[[ $code -eq 0 && $(__rayrc_t_count "${tmp}/in/deep") -eq 4 ]] && grep -qx "  a.bundle  9B  上書き" "$log" && grep -qx "  new.zip  8B" "$log" && __rayrc_t_noparts "${tmp}/in/deep"'
+
+    echo f >"${tmp}/in/afile"
+    __rayrc_t_staging land3 a.bundle
+    __rayrc_t_land destfile -i "/tmp/lfscp-${tag}-land3" -d "${tmp}/in/afile"
+    __rayrc_t_check "land：先に同じ名前のファイル → 1、ステージングは残る" \
+        eval '[[ $code -eq 1 && -f "/tmp/lfscp-${tag}-land3/a.bundle" && "$(cat "${tmp}/in/afile")" == f ]] && grep -q "先に同じ名前のファイルがある" "$log"'
+
+    mkdir -p "${tmp}/in/dirclash/x.zip"
+    __rayrc_t_staging land4 x.zip y.zip
+    __rayrc_t_land dirclash -i "/tmp/lfscp-${tag}-land4" -d "${tmp}/in/dirclash"
+    __rayrc_t_check "land：先に同じ名前のフォルダ → その 1 件は飛ばして 1、ほかは移す、ステージングに残る" \
+        eval '[[ $code -eq 1 && -d "${tmp}/in/dirclash/x.zip" && -f "${tmp}/in/dirclash/y.zip" && -f "/tmp/lfscp-${tag}-land4/x.zip" && ! -e "/tmp/lfscp-${tag}-land4/y.zip" ]] && grep -q "飛ばします：x.zip（先に同じ名前のフォルダがある）" "$log" && __rayrc_t_noparts "${tmp}/in/dirclash"'
+
+    n=0
+    for i in "/tmp/lfscp-" "/tmp/lfscp-${tag}-x/y" "/var/tmp/lfscp-${tag}-v" "/tmp/x/../lfscp-${tag}-dd" "tmp/lfscp-${tag}-rel"; do
+        n=$((n + 1))
+        __rayrc_t_land "badpath${n}" -i "$i" -d "${tmp}/in/never"
+        __rayrc_t_check "land：パターン外のステージングを拒否（${i}）" \
+            eval '[[ $code -eq 1 && ! -e "${tmp}/in/never" ]] && grep -q "/tmp/lfscp-<英数字" "$log"'
+    done
+
+    __rayrc_t_land nostaging -i "/tmp/lfscp-${tag}-nothere" -d "${tmp}/in/never"
+    __rayrc_t_check "land：ステージングが無い → 1、先を作らない" \
+        eval '[[ $code -eq 1 && ! -e "${tmp}/in/never" ]] && grep -q "ステージングのフォルダがない" "$log"'
+
+    ln -s "${tmp}/in" "/tmp/lfscp-${tag}-link"
+    __rayrc_t_land link -i "/tmp/lfscp-${tag}-link" -d "${tmp}/in/never"
+    __rayrc_t_check "land：ステージングがリンク → 1（辿らない）" \
+        eval '[[ $code -eq 1 && ! -e "${tmp}/in/never" ]] && grep -q "ステージングのフォルダがない" "$log"'
+
+    __rayrc_t_staging land5 a.bundle
+    if chown nobody "/tmp/lfscp-${tag}-land5" 2>/dev/null; then
+        __rayrc_t_land notmine -i "/tmp/lfscp-${tag}-land5" -d "${tmp}/in/never"
+        __rayrc_t_check "land：他人の持ち物のステージング → 1" \
+            eval '[[ $code -eq 1 && ! -e "${tmp}/in/never" ]] && grep -q "自分の持ち物ではない" "$log"'
+    else
+        echo "skip land：他人の持ち物のステージング（chown できない。root で走らせると試す）"
+    fi
+
+    __rayrc_t_land noargs -i "/tmp/lfscp-${tag}-land5"
+    __rayrc_t_check "land：-d が無い → 1、usage" \
+        eval '[[ $code -eq 1 ]] && grep -q "usage:" "$log"'
+
+    mkdir -p "/tmp/lfscp-${tag}-gcold"
+    touch -d '2 days ago' "/tmp/lfscp-${tag}-gcold"
+    __rayrc_t_staging land6 z.zip
+    __rayrc_t_land gc -i "/tmp/lfscp-${tag}-land6" -d "${tmp}/in/gc"
+    __rayrc_t_check "land：24 時間より古い自分のセッションを GC で消す" \
+        eval '[[ $code -eq 0 && ! -e "/tmp/lfscp-${tag}-gcold" ]]'
+
     ## ---------- その他 ----------
     log="${tmp}/log_help"
     "$bin" help >"$log" 2>&1
@@ -391,7 +474,8 @@ EOF
     echo ""
     echo "pass: ${pass}, fail: ${fail}"
     unset -f __rayrc_t_repo __rayrc_t_session __rayrc_t_pack __rayrc_t_pack_again __rayrc_t_check \
-        __rayrc_t_count __rayrc_t_clean __rayrc_t_fakebin __rayrc_t_launch
+        __rayrc_t_count __rayrc_t_clean __rayrc_t_fakebin __rayrc_t_launch \
+        __rayrc_t_staging __rayrc_t_land __rayrc_t_noparts
     ((fail == 0))
 }
 
