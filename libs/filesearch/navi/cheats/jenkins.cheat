@@ -5,9 +5,10 @@
 ; ジョブの URL は、Jenkins の API が返す url（末尾が /）をそのまま使う。フォルダの URL も末尾を / にする。
 ; XML を読む正規表現の < は \x3c と書く（navi が <名前> を変数と読まないように）。
 
-; 3 階層目にあるフォルダは、ジョブと同じ形で出る（その下は、そのフォルダの URL で引き直す）
-# List Jenkins jobs under a folder (3 levels)
-curl -sg --netrc "<jenkins_folder_url>api/json?tree=jobs[name,url,jobs[name,url,jobs[name,url]]]" | python3 -I -c 'import json,sys; J=json.load(sys.stdin)["jobs"]; [print(n, u, sep="\t") for n, u in [(a["name"], a["url"]) for a in J if "jobs" not in a] + [(a["name"] + "/" + b["name"], b["url"]) for a in J for b in a.get("jobs") or [] if "jobs" not in b] + [(a["name"] + "/" + b["name"] + "/" + c["name"], c["url"]) for a in J for b in a.get("jobs") or [] for c in b.get("jobs") or []]]'
+; tree= は再帰を書けないので、jobs[...] を 10 段まで入れ子にして 1 回で引く（Jenkins は実際にある段までしか返さない）。
+; 末尾が / の名前はフォルダ。10 段より深いフォルダは 名前/… と出る（その下は、そのフォルダの URL で引き直す）。
+# Show Jenkins jobs under a folder as a tree
+t=name; for i in 1 2 3 4 5 6 7 8 9; do t="name,jobs[$t]"; done; curl -sg --netrc "<jenkins_folder_url>api/json?tree=jobs[$t]" | python3 -I -c 'import json,sys; F=lambda j: "jobs" in j or "Folder" in j["_class"] or "MultiBranch" in j["_class"]; w=lambda js, pre: [(print(pre + ("└── " if i == len(js) - 1 else "├── ") + j["name"] + ("/" if F(j) else "") + ("…" if F(j) and "jobs" not in j else "")), w(j.get("jobs") or [], pre + ("    " if i == len(js) - 1 else "│   "))) for i, j in enumerate(js)]; w(json.load(sys.stdin)["jobs"], "")'
 
 ; config.xml を読むには、ジョブの Extended Read の権限が要る。トリガーが none なら、push では走らない。
 # Summarize a Jenkins job config (branch, script path, parameters, triggers)
@@ -28,6 +29,6 @@ o="$(date +%Y%m%d_%H%M%S)_jenkins_<build_number>_console.txt"; curl -sg --netrc 
 d="$(date +%Y%m%d_%H%M%S)_jenkins_<build_number>_artifacts"; curl -sg --netrc "<jenkins_job_url><build_number>/api/json?tree=artifacts[relativePath]" | python3 -I -c 'import json,sys; [print(a["relativePath"]) for a in json.load(sys.stdin)["artifacts"]]' | while IFS= read -r p; do curl -sg --netrc --create-dirs -o "$d/$p" "<jenkins_job_url><build_number>/artifact/$p" && echo "$d/$p"; done
 
 $ jenkins_folder_url: awk '{for (i = 1; i < NF; i++) if ($i == "machine") print "https://" $(i+1) "/"}' ~/.netrc | sort -u
-$ jenkins_job_url: curl -sg --netrc "<jenkins_folder_url>api/json?tree=jobs[name,url,jobs[name,url,jobs[name,url]]]" | python3 -I -c 'import json,sys; J=json.load(sys.stdin)["jobs"]; [print(n, u, sep="\t") for n, u in [(a["name"], a["url"]) for a in J if "jobs" not in a] + [(a["name"] + "/" + b["name"], b["url"]) for a in J for b in a.get("jobs") or [] if "jobs" not in b] + [(a["name"] + "/" + b["name"] + "/" + c["name"], c["url"]) for a in J for b in a.get("jobs") or [] for c in b.get("jobs") or []]]' --- --delimiter '\t' --column 2
+$ jenkins_job_url: t=name,url; for i in 1 2 3 4 5 6 7 8 9; do t="name,url,jobs[$t]"; done; curl -sg --netrc "<jenkins_folder_url>api/json?tree=jobs[$t]" | python3 -I -c 'import json,sys; w=lambda js, p: [x for j in js for x in (w(j["jobs"], p + j["name"] + "/") if "jobs" in j else [(p + j["name"], j["url"])])]; [print(n, u, sep="\t") for n, u in w(json.load(sys.stdin)["jobs"], "")]' --- --delimiter '\t' --column 2
 $ build_number: curl -sg --netrc "<jenkins_job_url>api/json?tree=builds[number,result,timestamp]{0,30}" | python3 -I -c 'import json,sys,datetime; [print(b["number"], b["result"], datetime.datetime.fromtimestamp(b["timestamp"] / 1000).strftime("%Y-%m-%d %H:%M"), sep="\t") for b in json.load(sys.stdin)["builds"]]' --- --delimiter '\t' --column 1
 $ build_count: printf '%s\n' 10 30 100
