@@ -4,44 +4,162 @@
 ; API トークンはサイトではなく Atlassian のアカウントに付く。見えない課題や認証の失敗には 403 ではなく 404 が返るので、404 ならまず認証を疑う。
 ; 説明とコメントは ADF（JSON）。wiki 記法は、日本語に隣り合う *太字* や {{code}} が記号のまま残るので使わない。
 ; 書き込むチート（説明に (write) と書いたもの）は、送る前に中身を見直す。
+; HTML を読む正規表現の < は \x3c と書く（navi が <名前> を変数と読まないように）。
+; 複数行のコマンドでは、行頭に # を置かない（navi が次のチートの説明と読む）。$ の変数は、行末の \ でだけ継続できる。
 
 # Show an issue (type, status, priority, assignee, reporter, parent, labels)
-curl -sg --netrc "https://<jira_site>/rest/api/3/issue/<issue_key>?fields=summary,issuetype,status,priority,assignee,reporter,parent,labels" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); f=d["fields"]; n=lambda x, k="displayName": (x or {}).get(k); p=f.get("parent") or {}; print(d["key"], f["summary"], sep="  "); print("type    :", f["issuetype"]["name"], "| status:", f["status"]["name"], "| priority:", n(f.get("priority"), "name")); print("assignee:", n(f.get("assignee")), "| reporter:", n(f.get("reporter"))); print("parent  :", p.get("key"), (p.get("fields") or {}).get("summary")); print("labels  :", f["labels"])'
+curl -sg --netrc "https://<jira_site>/rest/api/3/issue/<issue_key>?fields=summary,issuetype,status,priority,assignee,reporter,parent,labels" \
+    | python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+f = d["fields"]
+n = lambda x, k="displayName": (x or {}).get(k)
+p = f.get("parent") or {}
+print(d["key"], f["summary"], sep="  ")
+print("type    :", f["issuetype"]["name"], "| status:", f["status"]["name"], "| priority:", n(f.get("priority"), "name"))
+print("assignee:", n(f.get("assignee")), "| reporter:", n(f.get("reporter")))
+print("parent  :", p.get("key"), (p.get("fields") or {}).get("summary"))
+print("labels  :", f["labels"])
+'
 
 ; renderedBody（HTML）からタグを外して読む。新しい順。
 # List comments of an issue as plain text
-curl -sg --netrc "https://<jira_site>/rest/api/3/issue/<issue_key>/comment?orderBy=-created&maxResults=<max_results>&expand=renderedBody" | python3 -I -c 'import json,sys,re,html; [print("---", c["id"], c["author"]["displayName"], c["created"][:16], "\n" + re.sub(r"\n\s*\n+", "\n", html.unescape(re.sub(r"\x3c[^>]+>", "", re.sub(r"\x3c/(p|li|tr|h[1-6])>|\x3cbr */?>", "\n", c.get("renderedBody", ""))))).strip()) for c in json.load(sys.stdin)["comments"]]'
+curl -sg --netrc "https://<jira_site>/rest/api/3/issue/<issue_key>/comment?orderBy=-created&maxResults=<max_results>&expand=renderedBody" \
+    | python3 -I -c '
+import html, json, re, sys
+for c in json.load(sys.stdin)["comments"]:
+    body = re.sub(r"\x3c/(p|li|tr|h[1-6])>|\x3cbr */?>", "\n", c.get("renderedBody", ""))
+    body = html.unescape(re.sub(r"\x3c[^>]+>", "", body))
+    body = re.sub(r"\n\s*\n+", "\n", body).strip()
+    print("---", c["id"], c["author"]["displayName"], c["created"][:16], "\n" + body)
+'
 
 # Search issues by JQL (key, type, status, assignee, summary)
-curl -sg --netrc -G "https://<jira_site>/rest/api/3/search/jql" --data-urlencode "jql=<jql>" --data-urlencode "fields=summary,issuetype,status,assignee" --data-urlencode "maxResults=<max_results>" | python3 -I -c 'import json,sys; [print(i["key"], i["fields"]["issuetype"]["name"], i["fields"]["status"]["name"], (i["fields"].get("assignee") or {}).get("displayName", "-"), i["fields"]["summary"], sep="\t") for i in json.load(sys.stdin).get("issues", [])]'
+curl -sg --netrc -G "https://<jira_site>/rest/api/3/search/jql" \
+    --data-urlencode "jql=<jql>" \
+    --data-urlencode "fields=summary,issuetype,status,assignee" \
+    --data-urlencode "maxResults=<max_results>" \
+    | python3 -I -c '
+import json, sys
+for i in json.load(sys.stdin).get("issues", []):
+    f = i["fields"]
+    print(
+        i["key"],
+        f["issuetype"]["name"],
+        f["status"]["name"],
+        (f.get("assignee") or {}).get("displayName", "-"),
+        f["summary"],
+        sep="\t",
+    )
+'
 
 ; エピックの子も、親を持つ課題の兄弟も、これで引ける。
 # List child issues of a parent (epic)
-curl -sg --netrc -G "https://<jira_site>/rest/api/3/search/jql" --data-urlencode "jql=parent = <issue_key> ORDER BY created ASC" --data-urlencode "fields=summary,issuetype,status,priority,assignee" --data-urlencode "maxResults=100" | python3 -I -c 'import json,sys; [print(i["key"], i["fields"]["issuetype"]["name"], i["fields"]["status"]["name"], (i["fields"].get("priority") or {}).get("name", "-"), (i["fields"].get("assignee") or {}).get("displayName", "-"), i["fields"]["summary"], sep="\t") for i in json.load(sys.stdin).get("issues", [])]'
+curl -sg --netrc -G "https://<jira_site>/rest/api/3/search/jql" \
+    --data-urlencode "jql=parent = <issue_key> ORDER BY created ASC" \
+    --data-urlencode "fields=summary,issuetype,status,priority,assignee" \
+    --data-urlencode "maxResults=100" \
+    | python3 -I -c '
+import json, sys
+for i in json.load(sys.stdin).get("issues", []):
+    f = i["fields"]
+    print(
+        i["key"],
+        f["issuetype"]["name"],
+        f["status"]["name"],
+        (f.get("priority") or {}).get("name", "-"),
+        (f.get("assignee") or {}).get("displayName", "-"),
+        f["summary"],
+        sep="\t",
+    )
+'
 
 ; 説明やコメントを書き換える前の控えに。ファイル名は日時が先頭。
 # Save an issue as JSON (description and comments in ADF) to a file
-o="$(date +%Y%m%d_%H%M%S)_jira_<issue_key>.json"; curl -sg --netrc -o "$o" "https://<jira_site>/rest/api/3/issue/<issue_key>?fields=summary,status,description,comment,attachment,parent" && ls -l "$o"
+o="$(date +%Y%m%d_%H%M%S)_jira_<issue_key>.json"
+curl -sg --netrc -o "$o" "https://<jira_site>/rest/api/3/issue/<issue_key>?fields=summary,status,description,comment,attachment,parent" \
+    && ls -l "$o"
 
 ; 課題を作る前に、課題タイプの ID と、必須の項目（報告者は既定値ありが多い）を確かめる。
 # List issue types and required fields for creating an issue in a project
-curl -sg --netrc "https://<jira_site>/rest/api/3/issue/createmeta/<project_key>/issuetypes/<issue_type_id>?maxResults=200" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); [print(f["fieldId"], f["name"], "(default)" if f.get("hasDefaultValue") else "", sep="\t") for f in d.get("fields", d.get("values", [])) if f.get("required")]'
+curl -sg --netrc "https://<jira_site>/rest/api/3/issue/createmeta/<project_key>/issuetypes/<issue_type_id>?maxResults=200" \
+    | python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+for f in d.get("fields", d.get("values", [])):
+    if f.get("required"):
+        print(f["fieldId"], f["name"], "(default)" if f.get("hasDefaultValue") else "", sep="\t")
+'
 
 # List issue link types (name, outward, inward)
-curl -sg --netrc "https://<jira_site>/rest/api/3/issueLinkType" | python3 -I -c 'import json,sys; [print(t["name"], t["outward"], t["inward"], sep="\t") for t in json.load(sys.stdin)["issueLinkTypes"]]'
+curl -sg --netrc "https://<jira_site>/rest/api/3/issueLinkType" \
+    | python3 -I -c '
+import json, sys
+for t in json.load(sys.stdin)["issueLinkTypes"]:
+    print(t["name"], t["outward"], t["inward"], sep="\t")
+'
 
 # (write) Link two issues
-python3 -I -c 'import json,sys; print(json.dumps({"type": {"name": sys.argv[1]}, "inwardIssue": {"key": sys.argv[2]}, "outwardIssue": {"key": sys.argv[3]}}))' "<link_type>" "<issue_key>" "<other_issue_key>" | curl -sg --netrc -X POST -H "Content-Type: application/json" --data @- -o /dev/null -w "%{http_code}\n" "https://<jira_site>/rest/api/3/issueLink"
+python3 -I -c '
+import json, sys
+link_type, inward, outward = sys.argv[1:4]
+print(json.dumps({
+    "type": {"name": link_type},
+    "inwardIssue": {"key": inward},
+    "outwardIssue": {"key": outward},
+}))
+' "<link_type>" "<issue_key>" "<other_issue_key>" \
+    | curl -sg --netrc -X POST -H "Content-Type: application/json" --data @- \
+        -o /dev/null -w "%{http_code}\n" \
+        "https://<jira_site>/rest/api/3/issueLink"
 
 ; 1 段落の文だけを送る。表や見出しが要るなら、Markdown から ADF を組む道具を使う。成功は 201。
 # (write) Add a plain-text comment to an issue
-python3 -I -c 'import json,sys; print(json.dumps({"body": {"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": sys.argv[1]}]}]}}))' "<comment_text>" | curl -sg --netrc -X POST -H "Content-Type: application/json" --data @- "https://<jira_site>/rest/api/3/issue/<issue_key>/comment" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d.get("id"), d.get("created"), d.get("errorMessages") or d.get("errors") or "")'
+python3 -I -c '
+import json, sys
+paragraph = {"type": "paragraph", "content": [{"type": "text", "text": sys.argv[1]}]}
+print(json.dumps({"body": {"type": "doc", "version": 1, "content": [paragraph]}}))
+' "<comment_text>" \
+    | curl -sg --netrc -X POST -H "Content-Type: application/json" --data @- \
+        "https://<jira_site>/rest/api/3/issue/<issue_key>/comment" \
+    | python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+print(d.get("id"), d.get("created"), d.get("errorMessages") or d.get("errors") or "")
+'
 
-$ jira_site: awk '{for (i = 1; i < NF; i++) if ($i == "machine") print $(i+1)}' ~/.netrc | grep '\.atlassian\.net$' | sort -u
-$ issue_key: curl -sg --netrc -G "https://<jira_site>/rest/api/3/search/jql" --data-urlencode "jql=assignee = currentUser() OR reporter = currentUser() ORDER BY updated DESC" --data-urlencode "fields=summary" --data-urlencode "maxResults=50" | python3 -I -c 'import json,sys; [print(i["key"], i["fields"]["summary"], sep="\t") for i in json.load(sys.stdin).get("issues", [])]' --- --delimiter '\t' --column 1
-$ other_issue_key: curl -sg --netrc -G "https://<jira_site>/rest/api/3/search/jql" --data-urlencode "jql=assignee = currentUser() OR reporter = currentUser() ORDER BY updated DESC" --data-urlencode "fields=summary" --data-urlencode "maxResults=50" | python3 -I -c 'import json,sys; [print(i["key"], i["fields"]["summary"], sep="\t") for i in json.load(sys.stdin).get("issues", [])]' --- --delimiter '\t' --column 1
-$ project_key: curl -sg --netrc "https://<jira_site>/rest/api/3/project/search?maxResults=100" | python3 -I -c 'import json,sys; [print(p["key"], p["name"], sep="\t") for p in json.load(sys.stdin)["values"]]' --- --delimiter '\t' --column 1
-$ issue_type_id: curl -sg --netrc "https://<jira_site>/rest/api/3/issue/createmeta/<project_key>/issuetypes" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); [print(t["id"], t["name"], sep="\t") for t in d.get("issueTypes", d.get("values", []))]' --- --delimiter '\t' --column 1
-$ link_type: curl -sg --netrc "https://<jira_site>/rest/api/3/issueLinkType" | python3 -I -c 'import json,sys; [print(t["name"], t["outward"], sep="\t") for t in json.load(sys.stdin)["issueLinkTypes"]]' --- --delimiter '\t' --column 1
-$ jql: printf '%s\n' 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' 'reporter = currentUser() ORDER BY created DESC' 'updated >= -7d ORDER BY updated DESC'
+$ jira_site: awk '{for (i = 1; i < NF; i++) if ($i == "machine") print $(i+1)}' ~/.netrc \
+    | grep '\.atlassian\.net$' \
+    | sort -u
+$ issue_key: curl -sg --netrc -G "https://<jira_site>/rest/api/3/search/jql" \
+        --data-urlencode "jql=assignee = currentUser() OR reporter = currentUser() ORDER BY updated DESC" \
+        --data-urlencode "fields=summary" \
+        --data-urlencode "maxResults=50" \
+    | python3 -I -c 'import json, sys; \
+        [print(i["key"], i["fields"]["summary"], sep="\t") for i in json.load(sys.stdin).get("issues", [])]' \
+    --- --delimiter '\t' --column 1
+$ other_issue_key: curl -sg --netrc -G "https://<jira_site>/rest/api/3/search/jql" \
+        --data-urlencode "jql=assignee = currentUser() OR reporter = currentUser() ORDER BY updated DESC" \
+        --data-urlencode "fields=summary" \
+        --data-urlencode "maxResults=50" \
+    | python3 -I -c 'import json, sys; \
+        [print(i["key"], i["fields"]["summary"], sep="\t") for i in json.load(sys.stdin).get("issues", [])]' \
+    --- --delimiter '\t' --column 1
+$ project_key: curl -sg --netrc "https://<jira_site>/rest/api/3/project/search?maxResults=100" \
+    | python3 -I -c 'import json, sys; \
+        [print(p["key"], p["name"], sep="\t") for p in json.load(sys.stdin)["values"]]' \
+    --- --delimiter '\t' --column 1
+$ issue_type_id: curl -sg --netrc "https://<jira_site>/rest/api/3/issue/createmeta/<project_key>/issuetypes" \
+    | python3 -I -c 'import json, sys; \
+        d = json.load(sys.stdin); \
+        [print(t["id"], t["name"], sep="\t") for t in d.get("issueTypes", d.get("values", []))]' \
+    --- --delimiter '\t' --column 1
+$ link_type: curl -sg --netrc "https://<jira_site>/rest/api/3/issueLinkType" \
+    | python3 -I -c 'import json, sys; \
+        [print(t["name"], t["outward"], sep="\t") for t in json.load(sys.stdin)["issueLinkTypes"]]' \
+    --- --delimiter '\t' --column 1
+$ jql: printf '%s\n' \
+    'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' \
+    'reporter = currentUser() ORDER BY created DESC' \
+    'updated >= -7d ORDER BY updated DESC'
 $ max_results: printf '%s\n' 20 50 100
