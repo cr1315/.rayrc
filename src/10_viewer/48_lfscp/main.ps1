@@ -16,7 +16,7 @@
 ##   - 先は常にフォルダとして扱い、無ければ作ってその中に入れる
 ##     （scp の「存在しない先はその名前に改名してコピー」とは、意図して違う）
 ##   - 1 文字＋コロン（C: など）はドライブ。1 文字のホスト名は使えない（scp.exe と同じ扱い）
-##   - 上りには手元の lf（48_lf の lf 関数）が要る。下りは要らない
+##   - 上りには手元の lf（viewer/lf の lf 関数）が要る。下りは要らない
 ##
 ## 下りの流れ（接続は 3 回。Windows の OpenSSH は ControlMaster が使えない）
 ##   1. ssh.exe -t <host> '<rayrc>/src/10_viewer/48_lfscp/lfscp -o /tmp/lfscp-<user>-<ID> -s <元のパス>'
@@ -305,7 +305,7 @@ function Invoke-LfscpUpload {
     try {
         New-Item -ItemType Directory -Path $out, (Join-Path $session 'meta\work') | Out-Null
 
-        ## 2. 手元の lf で作る。設定の差し替えは 48_lf の lf 関数に任せ、t 系のキーと go だけを足す
+        ## 2. 手元の lf で作る。設定の差し替えは viewer/lf の lf 関数に任せ、t 系のキーと go だけを足す
         ##   セッションのパスは %TEMP% の下で、lf の '...' に入れても壊れない前提（' を含むユーザー名は扱わない）
         $env:LFSCP_SESSION = $session
         $env:LFSCP_SELF = Join-Path $PSScriptRoot 'lfscp.ps1'
@@ -448,14 +448,14 @@ function lfscp {
             return
         }
         $startPath = (Resolve-Path -LiteralPath $Source).ProviderPath
-        ## 設定の差し替え（lfrc.windows、previewer、LF_CONFIG_HOME）は 48_lf の lf 関数が持つ
+        ## 設定の差し替え（lfrc.windows、previewer、LF_CONFIG_HOME）は viewer/lf の lf 関数が持つ
         if (-not (Get-Command lf -CommandType Function -ErrorAction SilentlyContinue)) {
-            Write-Error '上りには手元の lf が要ります（48_lf の lf 関数が無い。lf.exe を入れてください：scoop install lf）'
+            Write-Error '上りには手元の lf が要ります（viewer/lf の lf 関数が無い。lf.exe を入れてください：scoop install lf）'
             return
         }
     }
 
-    ## 5. ホストを決める（10_fzf の Get-RayrcSshHost。完全一致はそのまま、部分一致や空は fzf、
+    ## 5. ホストを決める（viewer/fzf の Get-RayrcSshHost。完全一致はそのまま、部分一致や空は fzf、
     ##    どれにも当たらなければ値をそのまま使う。関数が無ければ値をそのままホスト名に使う）
     $hasPicker = [bool](Get-Command Get-RayrcSshHost -ErrorAction SilentlyContinue)
     $sshHost = if ($hasPicker) { Get-RayrcSshHost $remote.HostName } else { $remote.HostName }

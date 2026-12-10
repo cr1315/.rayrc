@@ -22,4 +22,4 @@ function y {
     Remove-Item -Path $tmp
 }
 
-# Ctrl + O は 48_lf に移した (Windows では yazi の起動が遅く、Ctrl + O 用途に合わなかった)
+# Ctrl + O は lf に移した (Windows では yazi の起動が遅く、Ctrl + O 用途に合わなかった)

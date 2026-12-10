@@ -1,5 +1,5 @@
 ﻿# git の global 設定（bash / zsh の install と同じ。値が未設定のときだけ書き、手で変えた値は残して警告する）
-# gitstatus のプロンプトは bash / zsh 専用（PowerShell は 22_ohmyposh が担う）なので、ここは設定だけ
+# gitstatus のプロンプトは bash / zsh 専用（PowerShell は ohmyposh が担う）なので、ここは設定だけ
 # credential.helper は設定しない（D18）: Git for Windows は Git Credential Manager を system 側に設定しているので、
 #   global を見ると「未設定」になり、`store`（平文保存）で上書きしてしまう
 if (-not (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) { return }

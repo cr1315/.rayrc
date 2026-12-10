@@ -1,6 +1,6 @@
 ﻿######################################################################
 #
-# src/10_viewer/48_lfscp の Windows 側のテスト
+# viewer/lfscp の Windows 側のテスト
 #   main.ps1：引数の判定と段取り。ssh.exe / scp.exe は同じ名前の関数で偽物に差し替える
 #             （PowerShell は関数をアプリケーションより先に解決する）。接続はしない
 #   lfscp.ps1：pack。lf は使わず、LFSCP_SESSION を一時フォルダに向けてパスを引数で渡す

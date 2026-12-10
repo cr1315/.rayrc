@@ -266,7 +266,7 @@ print_usage() {
 }
 
 
-## グループ用の delegate（既存グループ、例えば src/04_text/{install,main}.sh と同じ内容）
+## グループ用の delegate（既存グループ、例えば text の {install,main}.sh と同じ内容）
 write_delegate() {
     local phase="$1"
 
@@ -284,7 +284,7 @@ EOF
 }
 
 
-## zsh 版（src/04_text/{install,main}.zsh と同じ内容）
+## zsh 版（text の {install,main}.zsh と同じ内容）
 write_delegate_zsh() {
     local phase="$1"
 
@@ -303,7 +303,7 @@ EOF
 }
 
 
-## PowerShell 版（src/10_viewer/{install,main}.ps1 と同じ内容。.editorconfig に合わせて UTF-8 BOM を付ける）
+## PowerShell 版（viewer の {install,main}.ps1 と同じ内容。.editorconfig に合わせて UTF-8 BOM を付ける）
 write_delegate_ps1() {
     local phase="$1"
 

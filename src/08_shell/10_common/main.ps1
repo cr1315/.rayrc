@@ -1,4 +1,4 @@
-﻿## ll / la / lt are owned by 06_filesearch/10_eza (same as bash / zsh)
+﻿## ll / la / lt are owned by filesearch/eza (same as bash / zsh)
 sal grep sls
 
 ######################################################################

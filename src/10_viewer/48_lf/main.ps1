@@ -54,7 +54,7 @@ function lfcd {
     }
 }
 
-# 4. Ctrl + O で lfcd を起動する（40_yazi から移した）
+# 4. Ctrl + O で lfcd を起動する（yazi から移した）
 #    終了後、移動後のディレクトリでプロンプトをその場で再描画する
 Set-PSReadLineKeyHandler -Chord Ctrl+o -BriefDescription lfcd -Description 'lf で移動し、終了時のディレクトリへ cd する' -ScriptBlock {
     [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()

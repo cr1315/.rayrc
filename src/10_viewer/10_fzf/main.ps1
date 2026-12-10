@@ -10,7 +10,7 @@ Set-PSReadlineOption -BellStyle None
 $env:FZF_DEFAULT_OPTS = "--ansi --layout reverse --border --margin=1,4 --preview-window 'right:60%' " +
   "--color=info:#afaf87,prompt:#d7005f,pointer:#af5fff " +
   "--color=marker:#87ff00,spinner:#af5fff,header:#87afaf"
-#    素の fzf の一覧は fd に任せる（fd は 06_filesearch/10_fd の install.ps1 で入る。無ければ fzf の既定のまま）
+#    素の fzf の一覧は fd に任せる（fd は filesearch/fd の install.ps1 で入る。無ければ fzf の既定のまま）
 if (Get-Command fd -CommandType Application -ErrorAction SilentlyContinue) {
   $env:FZF_DEFAULT_COMMAND = 'fd --type f --follow --exclude .git --exclude node_modules --exclude .venv'
 }
@@ -34,7 +34,7 @@ Remove-Variable fzfPath -ErrorAction SilentlyContinue
 #    プレビューは bash/zsh の FZF_CTRL_R_OPTS と同じく bat（下 40%、ctrl-/ で表示を切り替え）。
 #    Windows の fzf はプレビューを cmd.exe で動かし、echo {} だと引用符まで出るので、
 #    項目を一時ファイルに書く {f} を bat に渡す。shfmt は sh 用なので使わない
-#    bat は 04_text/10_bat の install.ps1 で入る。無ければプレビューを付けない
+#    bat は text/bat の install.ps1 で入る。無ければプレビューを付けない
 $fzfCtrlRArgs = @('--no-sort')
 if (Get-Command bat -CommandType Application -ErrorAction SilentlyContinue) {
   $fzfCtrlRArgs += @(

@@ -1,4 +1,4 @@
-﻿## %USERPROFILE%\_netrc を、~/.ssh 以下の *.netrc をつないだものにする（bash / zsh の 10_netrc の Windows 版）。
+﻿## %USERPROFILE%\_netrc を、~/.ssh 以下の *.netrc をつないだものにする（bash / zsh の netrc の Windows 版）。
 ## symlink ではなく、main.ps1 が起動のたびに _netrc そのものを書き直す（netrc.ps1）。
 ## ここでは _netrc を引き取り、最初の 1 回を書くだけ:
 ##   - つないだ結果が空なら（*.netrc が無い、fd が無いなど）、_netrc には触れない（今の _netrc を空で置き換えない）

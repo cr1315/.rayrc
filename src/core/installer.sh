@@ -60,7 +60,7 @@ __rayrc_github_downloader() {
 ##   - 版は cqi 自身の tag（<crate>-<x.y.z>）から決める。上流の latest を使うと、cqi のビルドが
 ##     追いつくまで（10 日ほど）404 になる。cqi の releases/latest は repo 全体の最新なので使えない
 ##   - tag の一覧は git ls-remote で取る（protocol v2 の ref-prefix で server 側が絞る。
-##     GitHub API の rate limit に当たらない。git は 00_bootstrap/00_prereq が入れている）
+##     GitHub API の rate limit に当たらない。git は bootstrap/prereq が入れている）
 ##   - tag があっても <target> の asset が無いことがある（eza-0.18.24 など）ので、新しい版から順に最大 5 つ試す
 ##   - 並べ替えは sort -V ではなく数値の 3 キーで行う（BSD / GNU の差を避ける）
 ## bash / zsh の両方で同じ本文が動く（core/installer.zsh にも同じものを置いている）。
@@ -167,7 +167,7 @@ __rayrc_place_binary() {
 
 ## __rayrc_require <cmd>[=<pkg>] [<cmd>[=<pkg>]...]
 ##
-## 前提のコマンドがそろっていなければ、system の pm で入れる（00_bootstrap/00_prereq が使う）。
+## 前提のコマンドがそろっていなければ、system の pm で入れる（bootstrap/prereq が使う）。
 ##   - そろっていれば何もしない（command -v を見るだけ。pm も sudo も呼ばない）
 ##   - root なら直接、root でなければ `sudo -n true` が通るときだけ sudo を付けて入れる（パスワードは聞かない）
 ##   - repo の更新（__rayrc_pm_update_repo）は、実際に入れるときだけ、1 回の呼び出しにつき 1 回

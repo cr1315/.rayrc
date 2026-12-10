@@ -41,7 +41,7 @@
 set -euo pipefail
 
 ## libs/bin のリンク経由でも呼ばれるので、実体に解いてから数える
-## （cd -P はフォルダのリンクしか解かない）。実体は src/10_viewer/48_lfscp/ にあり、3 つ上が rayrc の最上位
+## （cd -P はフォルダのリンクしか解かない）。実体は src/<group>/<tool>/（viewer/lfscp）にあり、3 つ上が rayrc の最上位
 __lfscp_self="$(readlink -f -- "${BASH_SOURCE[0]}")"
 __lfscp_ctl_dir="$(dirname -- "$__lfscp_self")"
 __lfscp_libs_dir="$(cd -P -- "${__lfscp_ctl_dir}/../../.." && pwd -P)/libs"
@@ -304,9 +304,9 @@ __lfscp_launch() {
     ## lfrc の lf-previewer など、libs/bin のコマンドを lf の中から呼べるようにする
     export PATH="${__lfscp_libs_dir}/bin:${PATH}"
 
-    ## 環境変数は lf のモジュールの関数（src/10_viewer/48_lf/main.sh）と同じ値にする
+    ## 環境変数は lf のモジュールの関数（viewer/lf の main.sh）と同じ値にする
     ## TCELL_KEYBOARD_PROTOCOL=legacy: q で抜けたときのキー離上報告が ssh の遅延で
-    ## lf 終了後に届き、生のエスケープ列として漏れるのを防ぐ（詳細は 48_lf/main.sh）
+    ## lf 終了後に届き、生のエスケープ列として漏れるのを防ぐ（詳細は viewer/lf の main.sh）
     ## t 系のキーはこの起動のときだけ足す。lfrc は変更しない。
     ## go だけはパスが要るので -command で渡す（セッションのパスは検査済みの安全な文字だけ）
     if ! XDG_CONFIG_HOME="${__lfscp_libs_dir}/viewer/lf/config" \

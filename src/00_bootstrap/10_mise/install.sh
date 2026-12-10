@@ -6,7 +6,7 @@ __rayrc_install() {
     __rayrc_module_common_setup
 
     ## the same as main.sh, so that later modules' `mise exec` during install
-    ## (43_claude's aws) also writes into libs/bootstrap/mise
+    ## (claude's aws) also writes into libs/bootstrap/mise
     export MISE_DATA_DIR="${__rayrc_data_dir}/data"
     export MISE_CONFIG_DIR="${__rayrc_data_dir}/config"
     export MISE_GLOBAL_CONFIG_FILE="${MISE_CONFIG_DIR}/config.toml"

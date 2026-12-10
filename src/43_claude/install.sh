@@ -40,10 +40,10 @@ __rayrc_install() {
     ## Probed only on EC2 with its instance role: an instance profile's role session name
     ## is the instance id (assumed-role/<role>/i-...). get-caller-identity needs no
     ## permission, so off EC2 (or without credentials) Bedrock is never asked.
-    ## aws: an aws v2 already there (a copy 60_iac/60_aws installed earlier — libs/bin is
+    ## aws: an aws v2 already there (a copy iac/aws installed earlier — libs/bin is
     ## not on PATH during install — or the system's, e.g. EC2's /usr/bin/aws), else mise's
     ## (`mise exec` fetches it into libs/bootstrap/mise on first use), so this does not
-    ## depend on loading after 60_iac/60_aws. Not v1 (Amazon Linux 2's /usr/bin/aws): it
+    ## depend on loading after iac/aws. Not v1 (Amazon Linux 2's /usr/bin/aws): it
     ## has no bedrock commands.
     local -a aws=()
     local found

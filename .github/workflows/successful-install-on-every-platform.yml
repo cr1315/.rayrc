@@ -6,7 +6,7 @@ name: install check
 ##
 ## Environments:
 ##   container  minimal distro images as root: nothing preinstalled hides a missing
-##              prerequisite (00_bootstrap/00_prereq resolves them with the pm)
+##              prerequisite (bootstrap/prereq resolves them with the pm)
 ##   vm         the hosted runners as they are: a non-root user with password-less
 ##              sudo (Linux), and zsh on macOS (the dialect's real platform)
 ## arm64 (Graviton) runs on ubuntu-24.04-arm. All of these are standard runners,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ######################################################################
 #
-# src/10_viewer/48_lfscp/lfscp のテスト
+# viewer/lfscp の lfscp のテスト
 #   pack は lf を使わず、LFSCP_SESSION を一時フォルダに向けてパスを引数で渡す
 #   起動モードは LFSCP_LF で偽の lf を渡し、端末は script で用意する
 #   usage: bash test/lfscp/lfscp.sh
@@ -468,7 +468,7 @@ EOF
 
     log="${tmp}/log_mode"
     git -C "$root" ls-files -s src/10_viewer/48_lfscp/lfscp >"$log" 2>&1
-    __rayrc_t_check "実行ビット：48_lfscp/lfscp が 100755（無いと Windows 側は 126）" \
+    __rayrc_t_check "実行ビット：lfscp が 100755（無いと Windows 側は 126）" \
         eval 'grep -q "^100755 " "$log"'
 
     echo ""
