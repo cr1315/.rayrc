@@ -24,9 +24,18 @@ else {
 
 ## Bedrock を使えるかは install の時に 1 回だけ調べる（main.ps1 は印を見るだけ。
 ## シェル起動のたびに調べると CloudTrail に AccessDenied が積み上がる）
+## aws は、すでにある aws v2 を使い、なければ mise の `mise exec` で使う（bash / zsh と同じ）
 $__rayrc_bedrock = Join-Path $__rayrc_data_dir 'use_bedrock'
-if ((Get-Command aws -CommandType Application -ErrorAction SilentlyContinue) -and
-    $(aws bedrock list-foundation-models --region ap-northeast-1 *> $null; $LASTEXITCODE -eq 0)) {
+$__rayrc_aws = Get-Command aws -CommandType Application -All -ErrorAction SilentlyContinue |
+  Where-Object { "$(& $_.Source --version 2>$null)" -like 'aws-cli/2.*' } |
+  Select-Object -First 1 -ExpandProperty Source
+$__rayrc_aws_args = @()
+if (-not $__rayrc_aws -and (Get-Command mise -CommandType Application -ErrorAction SilentlyContinue)) {
+  $__rayrc_aws = 'mise'
+  $__rayrc_aws_args = @('exec', 'aws', '--', 'aws')
+}
+if ($__rayrc_aws -and
+    $(& $__rayrc_aws @__rayrc_aws_args bedrock list-foundation-models --region ap-northeast-1 *> $null; $LASTEXITCODE -eq 0)) {
   New-Item -ItemType File -Force -Path $__rayrc_bedrock | Out-Null
 }
 else {
