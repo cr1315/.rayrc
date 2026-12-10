@@ -70,7 +70,7 @@ function __rayrc_run_installer {
 ## __rayrc_link_dir <Link> <Target>
 ##   <Link> を <Target> への junction にする（Windows 以外の pwsh では symlink。テスト用）。
 ##   既に <Target> を指していれば何もしない。rayrc 以外のものがあれば __rayrc_backup_item で退避する。
-##   bash の 70_claude / 20_vim と同じ ad-hoc な退避。uninstall ストーリーで共通の退避 helper に置き換える
+##   bash の 43_claude / 20_vim と同じ ad-hoc な退避。uninstall ストーリーで共通の退避 helper に置き換える
 function __rayrc_link_dir {
     param([Parameter(Mandatory = $true)][string]$Link, [Parameter(Mandatory = $true)][string]$Target)
     New-Item -ItemType Directory -Force -Path $Target | Out-Null
