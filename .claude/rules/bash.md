@@ -20,7 +20,7 @@ Modules are directories under `src/` with a numbered prefix that controls load o
 | `10_` | Interactive UI: fuzzy finder, prompt, history, file manager, multiplexer (group) | `10_viewer` (fzf, git, atuin, yazi, lf, tmux) |
 | `18_` | Desktop GUI apps: at least their settings live in `libs/gui/` (group) | `18_gui` (iterm2, vscode, windows_terminal) |
 | `20_`+ | Language/platform tools | `20_python`, `20_nodejs` |
-| `40_`–`63_` | Infrastructure tools | `40_devops` (netrc, docker), `60_iac` |
+| `40_`–`63_` | Infrastructure tools | `40_devops` (netrc, veracode, docker), `60_iac` |
 | `80_`–`90_` | Misc/specialized | `80_hulft`, `90_misc` |
 
 `02`, odd numbers (`01`, `03`, `05`, `07`, `09`) and `11`–`17` / `19` are left free for future groups. Group names must not collide under `--filter` substring matching with any other top-level name.
@@ -123,6 +123,7 @@ Current ①② constraints (modules named without `NN_`; check the actual order 
 | C6 | `bootstrap/prereq` < `bootstrap/mise` (①) | the mise installer needs curl, which prereq makes sure of |
 | C7 | `filesearch/fd` < `devops/netrc` (①) | netrc finds `~/.ssh/**/*.netrc` with `libs/bin/fd` (full path) at install and at every shell start |
 | C8 | `bootstrap/mise` < `claude` (①) | claude's install probes Bedrock with `mise exec aws` when no aws v2 is on hand; mise's install exports `MISE_*` for it. Not on `iac/aws`: an aws it installed earlier is used, never required |
+| C9 | `devops/netrc` < `devops/veracode` (②) | veracode's main reads the `machine api.veracode.com` entry of the `~/.netrc` that netrc's main rebuilds at every shell start |
 | C2 | `shell/common` < `viewer/git` | gitstatus overwrites `PROMPT_COMMAND=smile_prompt` by assignment |
 | C3 | `viewer/git` < `viewer/atuin` | gitstatus assigns (not appends) `PROMPT_COMMAND`; if it ran after atuin, atuin's bash-preexec hook would be lost and history would stop being recorded |
 | C4 | `viewer/fzf` < `viewer/atuin` | both bind **Ctrl-R**; atuin must win |
