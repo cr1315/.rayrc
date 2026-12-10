@@ -84,7 +84,7 @@ function __rayrc_link_dir {
 }
 
 ## __rayrc_backup_dir
-##   このモジュールの退避先 ~/.local/rayrc/backup/<data path>/（例: shell/netrc）を作り、そのパスを返す。
+##   このモジュールの退避先 ~/.local/rayrc/backup/<data path>/（例: devops/netrc）を作り、そのパスを返す。
 ##   bash / zsh の __rayrc_backup_dir（core/installer.{sh,zsh}）と同じ場所。新しい退避はここへ寄せる
 function __rayrc_backup_dir {
     $dir = Join-Path $HOME '.local'
