@@ -1,0 +1,97 @@
+% jenkins
+
+; 認証は ~/.netrc（machine <ホスト> login <ユーザー> password <API トークン>）。curl --netrc で読むだけ。
+; curl -g は、URL の [] と {} をグロブとして解かないため（Jenkins の tree= に要る）。
+; ジョブの URL は、Jenkins の API が返す url（末尾が /）をそのまま使う。フォルダの URL も末尾を / にする。
+; XML を読む正規表現の < は \x3c と書く（navi が <名前> を変数と読まないように）。
+; 複数行のコマンドでは、行頭に # を置かない（navi が次のチートの説明と読む）。$ の変数は、行末の \ でだけ継続できる。
+
+; tree= は再帰を書けないので、jobs[...] を 10 段まで入れ子にして 1 回で引く（Jenkins は実際にある段までしか返さない）。
+; 末尾が / の名前はフォルダ。10 段より深いフォルダは 名前/… と出る（その下は、そのフォルダの URL で引き直す）。
+# Show Jenkins jobs under a folder as a tree
+t=name
+for i in 1 2 3 4 5 6 7 8 9; do t="name,jobs[$t]"; done
+curl -sg --netrc "<jenkins_folder_url>api/json?tree=jobs[$t]" \
+    | python3 -I -c '
+import json, sys
+def is_folder(j):
+    return "jobs" in j or "Folder" in j["_class"] or "MultiBranch" in j["_class"]
+def walk(jobs, prefix):
+    for i, j in enumerate(jobs):
+        last = i == len(jobs) - 1
+        mark = ("/" if "jobs" in j else "/…") if is_folder(j) else ""
+        print(prefix + ("└── " if last else "├── ") + j["name"] + mark)
+        walk(j.get("jobs") or [], prefix + ("    " if last else "│   "))
+walk(json.load(sys.stdin)["jobs"], "")
+'
+
+; config.xml を読むには、ジョブの Extended Read の権限が要る。トリガーが none なら、push では走らない。
+# Summarize a Jenkins job config (branch, script path, parameters, triggers)
+curl -sg --netrc "<jenkins_job_url>config.xml" \
+    | python3 -I -c '
+import re, sys
+x = sys.stdin.read()
+f = lambda p: re.findall(p, x, re.S)
+params = f(r"\x3c(?:hudson\.model\.)?\w+ParameterDefinition>(.*?)\x3c/(?:hudson\.model\.)?\w+ParameterDefinition>")
+print("branch  :", f(r"\x3chudson.plugins.git.BranchSpec>\s*\x3cname>(.*?)\x3c/name>"))
+print("script  :", f(r"\x3cscriptPath>(.*?)\x3c/scriptPath>"))
+print("repo    :", f(r"\x3curl>(.*?)\x3c/url>"))
+print("params  :", [re.search(r"\x3cname>(.*?)\x3c/name>", p).group(1) for p in params])
+print("triggers:", f(r"\x3c([\w.]+Trigger)\b") or "none")
+print("disabled:", f(r"\x3cdisabled>(.*?)\x3c/disabled>"))
+'
+
+; 列：番号、結果、開始時刻（このマシンのタイムゾーン）、コミット、ブランチ、パラメータ。
+; 名前に secret / password / token を含むパラメータは、値を伏せる。
+# List recent builds of a Jenkins job (result, time, commit, branch, parameters)
+tree="builds[number,result,timestamp,building,actions[parameters[name,value],lastBuiltRevision[SHA1,branch[name]]]]{0,<build_count>}"
+curl -sg --netrc "<jenkins_job_url>api/json?tree=$tree" \
+    | python3 -I -c '
+import datetime, json, re, sys
+for b in json.load(sys.stdin)["builds"]:
+    actions = [a for a in b["actions"] if a]
+    rev = next((a["lastBuiltRevision"] for a in actions if "lastBuiltRevision" in a), {})
+    params = {
+        p["name"]: "***" if re.search("secret|password|token", p["name"], re.I) else p.get("value")
+        for a in actions for p in a.get("parameters", [])
+    }
+    print(
+        b["number"],
+        "BUILDING" if b.get("building") else b["result"],
+        datetime.datetime.fromtimestamp(b["timestamp"] / 1000).strftime("%Y-%m-%d %H:%M"),
+        rev.get("SHA1", "-")[:8],
+        ",".join(x["name"] for x in rev.get("branch", [])) or "-",
+        params or "",
+        sep="\t",
+    )
+'
+
+; 画面で読むより、ファイルにして grep するほうが速い。ファイル名は日時が先頭。
+# Save the console log of a Jenkins build to a file
+o="$(date +%Y%m%d_%H%M%S)_jenkins_<build_number>_console.txt"
+curl -sg --netrc -o "$o" "<jenkins_job_url><build_number>/consoleText" && wc -l "$o"
+
+; 成果物のパスのまま、日時が先頭のフォルダに落とす。一覧だけなら while 以降を外す。
+; zip 1 つでよければ "<jenkins_job_url><build_number>/artifact/*zip*/archive.zip" でも落とせる。
+# Download all artifacts of a Jenkins build
+d="$(date +%Y%m%d_%H%M%S)_jenkins_<build_number>_artifacts"
+curl -sg --netrc "<jenkins_job_url><build_number>/api/json?tree=artifacts[relativePath]" \
+    | python3 -I -c 'import json, sys; [print(a["relativePath"]) for a in json.load(sys.stdin)["artifacts"]]' \
+    | while IFS= read -r p; do
+        curl -sg --netrc --create-dirs -o "$d/$p" "<jenkins_job_url><build_number>/artifact/$p" && echo "$d/$p"
+    done
+
+$ jenkins_folder_url: awk '{for (i = 1; i < NF; i++) if ($i == "machine") print "https://" $(i+1) "/"}' ~/.netrc \
+    | sort -u
+$ jenkins_job_url: t=name,url; for i in 1 2 3 4 5 6 7 8 9; do t="name,url,jobs[$t]"; done; \
+    curl -sg --netrc "<jenkins_folder_url>api/json?tree=jobs[$t]" \
+    | python3 -I -c 'import json, sys; \
+        w = lambda js, p: [x for j in js for x in (w(j["jobs"], p + j["name"] + "/") if "jobs" in j else [(p + j["name"], j["url"])])]; \
+        [print(n, u, sep="\t") for n, u in w(json.load(sys.stdin)["jobs"], "")]' \
+    --- --delimiter '\t' --column 2
+$ build_number: curl -sg --netrc "<jenkins_job_url>api/json?tree=builds[number,result,timestamp]{0,30}" \
+    | python3 -I -c 'import datetime, json, sys; \
+        [print(b["number"], b["result"], datetime.datetime.fromtimestamp(b["timestamp"] / 1000).strftime("%Y-%m-%d %H:%M"), sep="\t") \
+         for b in json.load(sys.stdin)["builds"]]' \
+    --- --delimiter '\t' --column 1
+$ build_count: printf '%s\n' 10 30 100

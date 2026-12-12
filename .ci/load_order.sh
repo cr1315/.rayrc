@@ -13,7 +13,7 @@
 #     sh / zsh: __rayrc_source_facade
 #     ps1     : __rayrc_list_modules
 #
-# ランタイムのガード（70_niri/install.sh の Wayland 判定など）や --filter は評価しない。
+# ランタイムのガード（niri の install.sh の Wayland 判定など）や --filter は評価しない。
 #
 
 set -u

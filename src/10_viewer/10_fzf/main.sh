@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# the shell integration binds Ctrl-R; 30_atuin loads later and takes it over
+# the shell integration binds Ctrl-R; atuin loads later and takes it over
 # (C4 in .claude/rules/bash.md)
 command -v fzf >/dev/null 2>&1 || { return 8; }
 

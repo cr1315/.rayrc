@@ -16,11 +16,11 @@ Modules are directories under `src/` with a numbered prefix that controls load o
 | `00_` | Bootstrap: `libs/bin` on PATH, prerequisite tools, base toolchain (group) | `00_bootstrap` (path, prereq, mise) |
 | `04_` | Text tools: view, diff, process, format, edit (group) | `04_text` (bat, delta, jq, shfmt, yq, vim) |
 | `06_` | File search tools: find, list, disk usage (group) | `06_filesearch` (eza, fd, gdu, navi, rg, stu) |
-| `08_` | Shell itself: prompt, aliases, env, sudo, netrc (group) | `08_shell` (common, sudo, netrc) |
+| `08_` | Shell itself: prompt, aliases, env, sudo (group) | `08_shell` (common, sudo, ohmyzsh) |
 | `10_` | Interactive UI: fuzzy finder, prompt, history, file manager, multiplexer (group) | `10_viewer` (fzf, git, atuin, yazi, lf, tmux) |
 | `18_` | Desktop GUI apps: at least their settings live in `libs/gui/` (group) | `18_gui` (iterm2, vscode, windows_terminal) |
 | `20_`+ | Language/platform tools | `20_python`, `20_nodejs` |
-| `40_`–`63_` | Infrastructure tools | `40_docker`, `60_iac` |
+| `40_`–`63_` | Infrastructure tools | `40_devops` (netrc, veracode, docker), `60_iac` |
 | `80_`–`90_` | Misc/specialized | `80_hulft`, `90_misc` |
 
 `02`, odd numbers (`01`, `03`, `05`, `07`, `09`) and `11`–`17` / `19` are left free for future groups. Group names must not collide under `--filter` substring matching with any other top-level name.
@@ -82,7 +82,7 @@ Some `libs/` subdirs contain tracked config files (e.g. `libs/text/bat/config/`,
   - `__rayrc_github_downloader <repo> <target> <filters...>` — (legacy) downloads latest GitHub release via HTML scraping
   - `__rayrc_cqi_downloader <crate> <target> <file>` — downloads cargo-quickinstall's build of a crate, for targets upstream ships no binary for (macOS eza / navi). The version comes from cqi's own tags (`git ls-remote`, no API rate limit), newest first, so a lagging cqi build never 404s
   - `__rayrc_install_binary <file> <pattern>[=<name>]...` — extracts a downloaded asset (or takes a raw binary) and places the binaries into `libs/bin/`
-  - `__rayrc_require <cmd>[=<pkg>]...` — installs missing prerequisite commands with the system pm: nothing when all are there; as root directly, otherwise only when `sudo -n true` passes; else prints what is missing and the command to run, and returns 8. Used by `00_bootstrap/00_prereq` only (the prerequisites are listed there, per dialect)
+  - `__rayrc_require <cmd>[=<pkg>]...` — installs missing prerequisite commands with the system pm: nothing when all are there; as root directly, otherwise only when `sudo -n true` passes; else prints what is missing and the command to run, and returns 8. Used by `bootstrap/prereq` only (the prerequisites are listed there, per dialect)
   - `__rayrc_backup_dir` — creates and prints `~/.local/rayrc/backup/<data path>/` (e.g. `gui/iterm2`): where a module keeps the user's settings it is about to replace. New backups go here (the older `<path>_rayrc_bkup_<ts>` ones in claude / vim are to be moved here later)
 
 ## Binary Acquisition Strategy (priority order)
@@ -91,7 +91,7 @@ Core principle: every tool's binary — or a symlink to it — lives in rayrc's 
 
 When adding a module, pick the acquisition method in this order of preference:
 
-1. **Official install script (highest priority)** — if the tool ships its own installer, read its source first. If it robustly auto-detects OS/arch (glibc vs musl, macOS, etc.), pipe it and point its output at `libs/bin/` instead of hand-rolling a GitHub download. The uv module is the reference implementation (`src/20_python/01_uv/install.sh`):
+1. **Official install script (highest priority)** — if the tool ships its own installer, read its source first. If it robustly auto-detects OS/arch (glibc vs musl, macOS, etc.), pipe it and point its output at `libs/bin/` instead of hand-rolling a GitHub download. The uv module is the reference implementation (`python/uv`'s `install.sh`):
    ```bash
    curl -LsSf https://astral.sh/uv/install.sh \
        | env UV_INSTALL_DIR="${__rayrc_bin_dir}" UV_NO_MODIFY_PATH=1 sh
@@ -101,7 +101,7 @@ When adding a module, pick the acquisition method in this order of preference:
 
 2. **Direct GitHub release download** — use when the tool ships no install script, or the one it ships relies on a system package manager. Download the release asset directly, extract it if it's a zip/tar, and move only the binary into `libs/bin/`. See the mechanics per asset type in "Adding a New Tool Module" below.
 
-3. **System package manager (last resort)** — only when neither of the above is possible, and only through `__rayrc_require` (today: the prerequisite tools in `00_bootstrap/00_prereq`). Avoid when you can: it updates package-manager caches and pulls in transitive dependencies, which bloats the image and couples rayrc to the host's package state. The whole point is to stay lean and self-managed.
+3. **System package manager (last resort)** — only when neither of the above is possible, and only through `__rayrc_require` (today: the prerequisite tools in `bootstrap/prereq`). Avoid when you can: it updates package-manager caches and pulls in transitive dependencies, which bloats the image and couples rayrc to the host's package state. The whole point is to stay lean and self-managed.
 
 ## Load-Order Constraints
 
@@ -113,27 +113,28 @@ Principle: things that depend on nothing, or that others depend on, get small nu
 |------|---------|-------------------|
 | ① Install-time | an `install.sh` runs another tool installed earlier in the same session | **Yes** |
 | ② Load-time | a `main.sh` sets or overwrites shell state (`PROMPT_COMMAND`, `bind`, aliases, env vars); the later one wins | **Yes** |
-| ③ Run-time | a command calls another tool from PATH when the user runs it (navi → fzf, fzf preview → bat) | **No** — all binaries are in the flat `libs/bin/`, which `00_bootstrap/00_path` puts on PATH first |
+| ③ Run-time | a command calls another tool from PATH when the user runs it (navi → fzf, fzf preview → bat) | **No** — all binaries are in the flat `libs/bin/`, which `bootstrap/path` puts on PATH first |
 
-Current ①② constraints:
+Current ①② constraints (modules named without `NN_`; check the actual order with `.ci/load_order.sh`, and re-check this table when renumbering):
 
 | # | Constraint | Reason |
 |---|------------|--------|
-| C1 | `00_bootstrap/00_path` < everything | adds `libs/bin` to PATH; later `command -v` guards rely on it |
-| C6 | `00_bootstrap/00_prereq` < `00_bootstrap/10_mise` (①) | the mise installer needs curl, which prereq makes sure of |
-| C7 | `06_filesearch/10_fd` < `08_shell/10_netrc` (①) | netrc finds `~/.ssh/**/*.netrc` with `libs/bin/fd` (full path) at install and at every shell start |
-| C8 | `60_iac/60_aws` < `70_claude` (①) | claude's install probes Bedrock with `libs/bin/aws` (full path) |
-| C2 | `08_shell/10_common` < `10_viewer/20_git` | gitstatus overwrites `PROMPT_COMMAND=smile_prompt` by assignment |
-| C3 | `10_viewer/20_git` < `10_viewer/30_atuin` | gitstatus assigns (not appends) `PROMPT_COMMAND`; if it ran after atuin, atuin's bash-preexec hook would be lost and history would stop being recorded |
-| C4 | `10_viewer/10_fzf` < `10_viewer/30_atuin` | both bind **Ctrl-R**; atuin must win |
-| C5 | `10_viewer/40_yazi` < `10_viewer/48_lf` | both want **Ctrl-O**; lf wins for now (yazi's bind is commented out) |
+| C1 | `bootstrap/path` < everything | adds `libs/bin` to PATH; later `command -v` guards rely on it |
+| C6 | `bootstrap/prereq` < `bootstrap/mise` (①) | the mise installer needs curl, which prereq makes sure of |
+| C7 | `filesearch/fd` < `devops/netrc` (①) | netrc finds `~/.ssh/**/*.netrc` with `libs/bin/fd` (full path) at install and at every shell start |
+| C8 | `bootstrap/mise` < `claude` (①) | claude's install probes Bedrock with `mise exec aws` when no aws v2 is on hand; mise's install exports `MISE_*` for it. Not on `iac/aws`: an aws it installed earlier is used, never required |
+| C9 | `devops/netrc` < `devops/veracode` (②) | veracode's main reads the `machine api.veracode.com` entry of the `~/.netrc` that netrc's main rebuilds at every shell start |
+| C2 | `shell/common` < `viewer/git` | gitstatus overwrites `PROMPT_COMMAND=smile_prompt` by assignment |
+| C3 | `viewer/git` < `viewer/atuin` | gitstatus assigns (not appends) `PROMPT_COMMAND`; if it ran after atuin, atuin's bash-preexec hook would be lost and history would stop being recorded |
+| C4 | `viewer/fzf` < `viewer/atuin` | both bind **Ctrl-R**; atuin must win |
+| C5 | `viewer/yazi` < `viewer/lf` | both want **Ctrl-O**; lf wins for now (yazi's bind is commented out) |
 
 ## Adding a New Tool Module
 
 1. Pick the group:
-   - `04_text` / `06_filesearch` — single-purpose CLIs whose `main.sh` only sets env vars or aliases (no ②)
-   - `08_shell` — the shell itself (prompt, aliases, env, sudo)
-   - `10_viewer` — interactive tools that bind keys or touch `PROMPT_COMMAND` (②), or that combine tools from the other groups
+   - `text` / `filesearch` — single-purpose CLIs whose `main.sh` only sets env vars or aliases (no ②)
+   - `shell` — the shell itself (prompt, aliases, env, sudo)
+   - `viewer` — interactive tools that bind keys or touch `PROMPT_COMMAND` (②), or that combine tools from the other groups
 2. Pick the number inside the group:
    - `0x` — base that other tools in the group need at install time (①), e.g. `00_bootstrap/00_prereq`
    - `1x` — independent single-purpose CLI, or the base of the group. Order does not matter, so the same number is fine

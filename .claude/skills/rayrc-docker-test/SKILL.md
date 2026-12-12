@@ -63,5 +63,5 @@ diff <before>.txt /tmp/snap_bash.txt
 - After running, report the full output to the user and highlight:
   - Any errors or warnings
   - Which modules installed successfully
-  - Specifically check whether `20_pipx`, `21_poetry`, `22_glances`, `23_ansible` all appear in order
+  - Specifically check whether python's `pipx`, `poetry`, `glances`, `ansible` all appear in order
   - On Python 3.11+, confirm that ansible was **skipped** with the appropriate message

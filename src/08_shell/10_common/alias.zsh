@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 
 # aliases
-## la / ll / lt are set in 06_filesearch/10_eza
+## la / ll / lt are set in filesearch/eza
 
 alias cls="clear"
 

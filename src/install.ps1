@@ -76,7 +76,7 @@ function __rayrc_fzf_pick_filter {
         Write-Warning '[rayrc]     . .\install.ps1 -Filter viewer,fzf    (or everything: . .\install.ps1)'
         return
     }
-    ## no --height: as in 10_viewer/10_fzf/main.ps1, fzf stays full screen on Windows
+    ## no --height: as in viewer/fzf's main.ps1, fzf stays full screen on Windows
     $picked = __rayrc_fzf_candidates -Dir $__rayrc_main_dir |
         & $fzf --delimiter "`t" --with-nth 1 --no-multi --layout reverse `
             --prompt 'rayrc install> ' --header 'pick a module or a group to (re)install'

@@ -18,7 +18,7 @@
 ##   4. 中身が変わったときだけ、0600 の一時ファイルに書いて mv で置き換える
 ##      （同時に起動したシェルが、書きかけのファイルを読まないようにするため）
 ## 一時フォルダをプロセスごとに分けるのも同じ理由（tmux で pane を同時に開いたときなど）。
-## fd が無ければ、今の netrc はそのまま残す。fd は 06_filesearch/10_fd が libs/bin に入れる。
+## fd が無ければ、今の netrc はそのまま残す。fd は filesearch/fd が libs/bin に入れる。
 ## netrc は最初に一致した entry を使う。同じ machine が複数のファイルにあれば、先に並ぶファイルの entry が効く。
 ## 同じ本文が netrc.zsh にもある（glob の書き方だけが違う）。
 __rayrc_netrc_build() {

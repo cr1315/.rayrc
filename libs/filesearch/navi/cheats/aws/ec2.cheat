@@ -1,0 +1,12 @@
+% aws, ec2
+
+# Start EC2 instances by Name tag
+ids=$(aws ec2 describe-instances \
+    --filters "Name=tag:Name,Values=<ec2_name>" \
+    --query 'Reservations[].Instances[].InstanceId' \
+    --output text)
+aws ec2 start-instances --instance-ids $ids
+
+$ ec2_name: aws ec2 describe-instances --query 'Reservations[].Instances[].Tags[?Key==`Name`].Value[]' --output text \
+    | tr '\t' '\n' \
+    | sort -u

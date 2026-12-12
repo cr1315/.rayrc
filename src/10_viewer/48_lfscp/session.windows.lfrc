@@ -1,0 +1,32 @@
+######################################################################
+## lfscp の上りの起動のときだけ足すキー（Windows。main.ps1 が lf に -command "source ..." で読ませる）
+##   bash 用の session.lfrc と同じキー。lfrc.windows（set shell pwsh）の後に読まれ、それを変更しない
+##   go（かごへ移動）はセッションのパスが要るので、main.ps1 が -command で足す
+##
+##   bash 版のように 1 つの cmd で $1 を受ける形にしない。pwsh の -Command は後ろの引数を
+##   命令の文字列に連結するので、引数の渡り方が当てにならない。形式ごとに cmd を 1 つ置く
+##   $env:fx は改行区切り。区切りを [char]10 で書くのは、命令の文字列に " を入れないため
+##   （lf が pwsh に渡すときの引用の扱いに左右されない）
+##   ! で同期実行する（& だと作成中に q を押したとき、その 1 件が黙って抜け落ちる）
+######################################################################
+
+# 既定の t（tag-toggle）を外す。完全一致のキーがあると lf は ta を待たずに t を実行する
+map t
+
+cmd lfscp-ta !& $env:LFSCP_SELF pack git-archive ($env:fx -split [char]10)
+cmd lfscp-tb !& $env:LFSCP_SELF pack git-bundle ($env:fx -split [char]10)
+cmd lfscp-tg !& $env:LFSCP_SELF pack tar-gz ($env:fx -split [char]10)
+cmd lfscp-tj !& $env:LFSCP_SELF pack tar-bz2 ($env:fx -split [char]10)
+cmd lfscp-tx !& $env:LFSCP_SELF pack tar-xz ($env:fx -split [char]10)
+cmd lfscp-tz !& $env:LFSCP_SELF pack zip ($env:fx -split [char]10)
+cmd lfscp-tt !& $env:LFSCP_SELF pack raw ($env:fx -split [char]10)
+
+# 作った後に unselect して二重に作るのを防ぐ
+map ta :lfscp-ta; unselect
+map tb :lfscp-tb; unselect
+map tg :lfscp-tg; unselect
+map tj :lfscp-tj; unselect
+map tx :lfscp-tx; unselect
+map tz :lfscp-tz; unselect
+map tt :lfscp-tt; unselect
+map t? !& $env:LFSCP_SELF help

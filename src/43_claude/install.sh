@@ -1,10 +1,13 @@
-#!/usr/bin/env zsh
+#!/usr/bin/env bash
 
 __rayrc_install() {
     __rayrc_module_common_setup
 
-    ## ~/.claude → libs/claude/.claude, laid BEFORE the installer (same as install.sh /
-    ## install.ps1): anything that is not our link is kept as ~/.claude_rayrc_bkup_<timestamp>
+    ## ~/.claude → libs/claude/.claude, laid BEFORE the installer. The installer (its
+    ## ~/.claude/downloads is hard-coded) and `claude install` (backups/, sessions/) write
+    ## into ~/.claude, so linking afterwards backed up a dir the installer had just made.
+    ## Anything that is not our link — a dir, a file, someone else's symlink, a dangling
+    ## one — is kept as ~/.claude_rayrc_bkup_<timestamp> (same as install.ps1)
     local link="${HOME}/.claude"
     local target="${__rayrc_data_dir}/.claude"
     if [[ ! -L "${link}" || "$(readlink "${link}")" != "${target}" ]]; then
@@ -32,18 +35,33 @@ __rayrc_install() {
         ln -snf "${HOME}/.local/bin/claude" "${__rayrc_bin_dir}/claude"
     fi
 
-    ## probe Bedrock access only here, once per install; main.zsh just checks the marker
+    ## probe Bedrock access only here, once per install; main.sh just checks the marker
     ## (probing on every shell startup piles up AccessDenied events in CloudTrail).
-    ## libs/bin is not on PATH during install: take 60_iac/60_aws's aws by its full path.
     ## Probed only on EC2 with its instance role: an instance profile's role session name
     ## is the instance id (assumed-role/<role>/i-...). get-caller-identity needs no
     ## permission, so off EC2 (or without credentials) Bedrock is never asked.
-    local aws="${__rayrc_bin_dir}/aws"
-    [[ -x "${aws}" ]] || aws="${commands[aws]}"
-    if [[ -n "${aws}" ]] &&
-       [[ "$("${aws}" sts get-caller-identity --region ap-northeast-1 \
+    ## aws: an aws v2 already there (a copy iac/aws installed earlier — libs/bin is
+    ## not on PATH during install — or the system's, e.g. EC2's /usr/bin/aws), else mise's
+    ## (`mise exec` fetches it into libs/bootstrap/mise on first use), so this does not
+    ## depend on loading after iac/aws. Not v1 (Amazon Linux 2's /usr/bin/aws): it
+    ## has no bedrock commands.
+    local -a aws=()
+    local found
+    for found in "${__rayrc_bin_dir}/aws" $(type -ap aws); do
+        if [[ -x "${found}" && "$("${found}" --version 2>&1)" == aws-cli/2.* ]]; then
+            aws=("${found}")
+            break
+        fi
+    done
+    if (( ${#aws[@]} == 0 )); then
+        local mise="${__rayrc_bin_dir}/mise"
+        [[ -x "${mise}" ]] || mise="$(command -v mise)"
+        [[ -n "${mise}" ]] && aws=("${mise}" exec aws -- aws)
+    fi
+    if (( ${#aws[@]} )) &&
+       [[ "$("${aws[@]}" sts get-caller-identity --region ap-northeast-1 \
             --query Arn --output text 2>/dev/null)" =~ :assumed-role/[^/]+/i-[0-9a-f]+$ ]] &&
-       "${aws}" bedrock list-foundation-models --region ap-northeast-1 >&/dev/null; then
+       "${aws[@]}" bedrock list-foundation-models --region ap-northeast-1 >&/dev/null; then
         touch "${__rayrc_data_dir}/use_bedrock"
     else
         rm -f "${__rayrc_data_dir}/use_bedrock"

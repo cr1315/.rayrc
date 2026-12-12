@@ -9,7 +9,7 @@
 ##   3. 中身は手を加えずにつなぐ（コメントも残す）。各ファイルの前に元のパスの見出しを置き（区切りは /）、
 ##      ファイルの間は空行を 2 行あける。末尾に改行が無いファイルにだけ、改行を足す。
 ##      パスの行が `# ` で始まるのは Python の netrc のため（netrc.sh を参照）
-## fd は 06_filesearch/10_fd が Scoop で入れる。起動のたびに走るので、shim を通さずに実体を起動する（__rayrc_resolve_exe）
+## fd は filesearch/fd が Scoop で入れる。起動のたびに走るので、shim を通さずに実体を起動する（__rayrc_resolve_exe）
 function __rayrc_netrc_merge {
     $fd = __rayrc_resolve_exe fd
     if (-not $fd) {

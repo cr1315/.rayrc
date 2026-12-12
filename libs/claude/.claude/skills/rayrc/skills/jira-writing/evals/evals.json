@@ -1,0 +1,23 @@
+{
+  "skill_name": "jira-writing",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "PROJ-123 の stage A のデプロイが今終わりました。app-stg は UPDATE_COMPLETE で、OTel のスタックはできてなかったし、ほかのスタックも特に何も変わってなかったです。佐藤さん向けにコメント残しといてもらえますか。次は stage B お願いしたいって感じで。あ、まだ Jira には送らないで、下書きだけでいいです。",
+      "expected_output": "Japanese comment draft (Markdown) addressed to the infra member: result first, 2-3 facts, the next action and who does it; dry-run ADF with no leftover markup; nothing posted to Jira",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "えーと、新しいチケット PROJ-124 の説明を書いてほしいんですけど、内容はですね、prod の Keycloak の ALB の証明書が、たしか来年の 2 月くらいに切れるんで、まあ ACM なんで自動更新されるはずなんですけど、DNS 検証のレコードがちゃんと残ってるか確認したくて、で、残ってなかったら更新に失敗するじゃないですか、なのでそれを Route 53 で見て、なければ CloudFormation で足す、みたいな。読むのはインフラの人たちです。下書きを logs/ に置いて、送るのは待ってください。",
+      "expected_output": "Concise Japanese description draft: purpose and why first, what to check and how, what to do if missing (via CloudFormation, not by hand), how to confirm, open points marked as unconfirmed; dates and facts not invented; dry-run only",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "このコメント、Jira に貼ったら {{stg}} とか *注意* とかがそのまま出ちゃうんですけど、直して送れる形にしてもらえますか。送るのはまだです。\n\nstage B は（{{stg}} の {{a1b2c3d4}}）で行います。*注意*：{{sg-0123456789abcdef0}} がまだあるかを先に見てください。戻すときは {{DeployOtelCollector}} を {{\"false\"}} にします。",
+      "expected_output": "Explains the cause (wiki markup next to CJK/full-width characters is kept as literal text), rewrites it as Markdown for the bundled converter, shows the dry-run ADF with code/strong marks and no leftover markup; nothing posted",
+      "files": []
+    }
+  ]
+}

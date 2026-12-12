@@ -43,7 +43,7 @@ allowed_install_stderr_bash='^\[gitstatus\] '
 allowed_install_stderr_zsh='^\[gitstatus\] '
 
 ## stderr of an interactive shell without a terminal (CI has no tty)
-##   bash: job control needs a tty / 08_shell/10_common runs `stty -ixon`
+##   bash: job control needs a tty / shell/common runs `stty -ixon`
 ##   zsh:  zle needs a tty
 ##   gitstatus fetches gitstatusd on the first start
 allowed_interactive_stderr_bash='^bash: cannot set terminal process group

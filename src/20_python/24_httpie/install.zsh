@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 
 ## httpie is a Python app: install it with uv tool, like pipx / poetry (same as install.sh).
-## UV_TOOL_DIR / UV_TOOL_BIN_DIR are exported by 20_python/01_uv during the same install.
+## UV_TOOL_DIR / UV_TOOL_BIN_DIR are exported by python/uv during the same install.
 [[ -x "${__rayrc_bin_dir}/uv" && -n "${UV_TOOL_DIR}" ]] || { return; }
 
 __rayrc_install() {
