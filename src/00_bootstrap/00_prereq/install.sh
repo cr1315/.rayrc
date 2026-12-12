@@ -5,9 +5,9 @@
 ##   tar / gzip    extract the .tar.gz assets (__rayrc_install_binary)
 ##   find          look for the binaries in an extracted asset (__rayrc_install_binary);
 ##                 minimal images (amazonlinux) lack it
-##   git           __rayrc_cqi_downloader (git ls-remote), 10_viewer/20_git (gitstatus)
+##   git           __rayrc_cqi_downloader (git ls-remote), viewer/git (gitstatus)
 ##   grep          everywhere
-##   unzip         20_nodejs/10_fnm (its official installer unzips the release)
+##   unzip         nodejs/fnm (its official installer unzips the release)
 ## __rayrc_require (core/installer.sh) installs what is missing with the system pm,
 ## or prints the command to run when it cannot (no root, no password-less sudo).
 ## Not run with --filter unless the filter picks it (`--filter bootstrap`).

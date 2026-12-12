@@ -1,0 +1,3 @@
+# netrc: credentials joined from ~/.ssh/*.netrc at every shell start (devops/netrc); never commit
+*
+!.gitignore
