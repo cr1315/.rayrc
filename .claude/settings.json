@@ -13,7 +13,16 @@
       "WebFetch(domain:github.com)"
     ],
     "deny": [
-      "Bash(git push *)"
+      "Bash(git push *--force*)",
+      "Bash(git push *-f)",
+      "Bash(git push *-f *)",
+      "Bash(git push *+*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git -C * push *--force*)",
+      "Bash(git -C * push *-f)",
+      "Bash(git -C * push *-f *)",
+      "Bash(git -C * push *+*)",
+      "Bash(git -C * push *--mirror*)"
     ]
   }
 }
