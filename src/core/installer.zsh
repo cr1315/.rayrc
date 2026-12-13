@@ -18,15 +18,17 @@ __rayrc_github_downloader() {
     local release_links_lazy_url
     local downloaded_link
 
+    ## the page is passed through `print -r`, not `echo`: zsh's echo reads backslash
+    ## escapes, and a `\c` in the release notes (mvdan/sh v3.15.0) ends the output there
     ## https://stackoverflow.com/questions/16703647/why-does-curl-return-error-23-failed-writing-body
     release_links="$(curl -sfL "https://github.com/${bin_name}/releases/latest")"
 
     ## github changed real links to lazy-data..
-    if disable_output="$(echo "$release_links" | grep '/expanded_assets')"; then
-        release_links_lazy_url="$(echo "$release_links" | grep '/expanded_assets' | grep -oE 'src="[^"]*' | grep -oE 'http.*')"
+    if disable_output="$(print -r -- "$release_links" | grep '/expanded_assets')"; then
+        release_links_lazy_url="$(print -r -- "$release_links" | grep '/expanded_assets' | grep -oE 'src="[^"]*' | grep -oE 'http.*')"
         release_links="$(curl -sfL "${release_links_lazy_url}")"
     fi
-    if release_links="$(echo "$release_links" | grep 'href="' | grep 'download/')"; then
+    if release_links="$(print -r -- "$release_links" | grep 'href="' | grep 'download/')"; then
         # echo "release_links: ${release_links}"
         true
     else
@@ -36,19 +38,19 @@ __rayrc_github_downloader() {
         return 8
     fi
 
-    # while [[ `echo "$release_links" | wc -l` -gt 1 && -n "$1" ]]; do
-    while [[ $(echo "$release_links" | wc -l) -gt 1 && ! "$1" =~ ^[[:space:]]*$ ]]; do
-        release_links="$(echo "$release_links" | grep -E "$1")"
+    # while [[ `print -r -- "$release_links" | wc -l` -gt 1 && -n "$1" ]]; do
+    while [[ $(print -r -- "$release_links" | wc -l) -gt 1 && ! "$1" =~ ^[[:space:]]*$ ]]; do
+        release_links="$(print -r -- "$release_links" | grep -E "$1")"
         shift
     done
 
-    if [[ $(echo "$release_links" | wc -l) -ne 1 || "$release_links" =~ ^[[:space:]]*$ ]]; then
+    if [[ $(print -r -- "$release_links" | wc -l) -ne 1 || "$release_links" =~ ^[[:space:]]*$ ]]; then
         echo "unable to extract download link for ${bin_name}:"
         echo "release_links: ${release_links}"
         return 8
     fi
 
-    downloaded_link="$(echo "$release_links" | grep -oE 'href="[^"]+' | grep -oE '/.*')"
+    downloaded_link="$(print -r -- "$release_links" | grep -oE 'href="[^"]+' | grep -oE '/.*')"
     # echo "https://github.com${downloaded_link}"
     curl -fsL "https://github.com${downloaded_link}" --create-dirs -o "${target_path}"
     return 0
