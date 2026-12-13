@@ -8,7 +8,9 @@
 #   1. install         exit 0, no unexpected warn (stdout), no unexpected stderr
 #   2. interactive     `<shell> -i` starts without unexpected stderr, every entry of libs/bin
 #                      resolves to libs/bin (it is prepended to PATH), and the smoke
-#                      commands run `--version` (catches a wrong arch / libc build)
+#                      commands are in libs/bin (or, for smoke_cmds_host_ok, left to the
+#                      host's copy as install logged) and run `--version` (catches a
+#                      wrong arch / libc build)
 #   3. install again   the same as 1, and the rc file keeps exactly one managed block;
 #                      from a caller under `set -euo pipefail`, which gets them back
 #   4. uninstall       exit 0, the managed block (and legacy lines) gone, $HOME/.rayrc gone;
@@ -55,6 +57,10 @@ allowed_interactive_stderr_zsh="can't change option: zle
 
 ## run `<cmd> --version` in the interactive shell (each must be in libs/bin)
 smoke_cmds='aws bat delta eza fd fzf jq rg yq'
+## smoke commands whose module uses a copy already on the host instead (iac/aws: a v2 on
+## the GitHub ubuntu / macOS runners); out of libs/bin only when install logged
+## "<cmd> ... found at <path>, not installed"
+smoke_cmds_host_ok='aws'
 
 ######################################################################
 # args / guard
@@ -251,7 +257,14 @@ else
 fi
 
 for c in ${smoke_cmds}; do
-    [[ -e "${bin_dir}/${c}" ]] || fail "interactive: ${c} is not in libs/bin"
+    if [[ -e "${bin_dir}/${c}" ]]; then
+        :
+    elif [[ " ${smoke_cmds_host_ok} " == *" ${c} "* ]] &&
+        found="$(grep -o "${c} .*found at [^,]*, not installed" "${work}/install.out")"; then
+        pass "interactive: ${c} is the host's, as install logged: $(printf '%s\n' "${found}" | head -n 1)"
+    else
+        fail "interactive: ${c} is not in libs/bin"
+    fi
     line="$(grep "^ver ${c} " "${work}/interactive.out")"
     set -- ${line}
     if [[ "${3:-x}" == "0" ]]; then
