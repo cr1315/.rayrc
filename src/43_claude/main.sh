@@ -29,6 +29,7 @@
 #     done
 # }
 # __rayrc_patch_vscode_claude_csp
+# unset -f __rayrc_patch_vscode_claude_csp
 
 command -v claude >/dev/null 2>&1 || { return; }
 
@@ -46,4 +47,4 @@ __rayrc_main() {
 }
 
 __rayrc_main
-unset -f __rayrc_main __rayrc_patch_vscode_claude_csp
+unset -f __rayrc_main
