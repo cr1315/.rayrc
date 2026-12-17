@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # <目的>の確認用。読み取りだけ。
+# 置き場所: ${XDG_STATE_HOME:-$HOME/.local/state}/rayrc/remote-inquiry/scripts/<日時>_<名前>.sh（日時は作った時刻）
 #
-# 使い方:
+# 使い方（<名前>.sh は、実際のファイル名に読み替える）:
 #   bash <名前>.sh                 # 結果は ./<日時>_<名前>.txt（日時が先頭。名前の順が時刻の順になる。区切りはすべて _）
 #   OUT=xxx.txt bash <名前>.sh     # 結果のファイル名を指定する（PowerShell の断片から渡す）
 #   ENVS="stg" bash <名前>.sh      # 対象を絞る
