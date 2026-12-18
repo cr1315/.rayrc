@@ -1,0 +1,47 @@
+% aws, billing
+
+; CUR 2.0 の Data Export（S3 に Parquet、上書きモード OVERWRITE_REPORT）を落として DuckDB（uv で一時的に入れる）で集計する。Data Exports の API は us-east-1 にしかない
+; Bedrock の Claude は Bedrock の product code ではなく Marketplace の「Claude ... (Amazon Bedrock Edition)」として計上される。product.product_name で拾う
+; ロール別に出すには export の INCLUDE_IAM_PRINCIPAL_DATA が TRUE であること。principal は assumed-role ならロール名まで落とす（セッション名は捨てる）
+; 時刻は UTC。週は月曜始まり（月初の週は 1 日から）。金額は unblended cost（USD）で、表は Usage の行だけ。Tax（principal が空、日付は月初）や値引きは最後の明細種別の表で別に見る
+; 落としたファイルは信用しないデータなので、mktemp の空ディレクトリに置き、python は -I で動かす
+# Summarize Bedrock cost by IAM role and week from a CUR 2.0 data export
+read -r b p n < <(aws bcm-data-exports get-export --region us-east-1 --export-arn "<cur_export>" \
+    --query 'Export.[DestinationConfigurations.S3Destination.S3Bucket,DestinationConfigurations.S3Destination.S3Prefix,Name]' \
+    --output text)
+d=$(mktemp -d)
+aws s3 cp --recursive --only-show-errors "s3://$b/$p/$n/data/BILLING_PERIOD=<billing_period>/" "$d/"
+uv run -q --no-project --with duckdb python -I - "$d" <<'PY'
+import sys, duckdb
+con = duckdb.connect()
+con.execute(f"""create view b as select
+    line_item_line_item_type t,
+    line_item_unblended_cost cost,
+    replace(replace(product['product_name'], ' (Amazon Bedrock Edition)', ''), 'Claude ', '') model,
+    coalesce(regexp_replace(regexp_replace(line_item_iam_principal, '^arn:aws:[^:]+::[0-9]+:', ''), '^assumed-role/([^/]+)/.*$', '\\1'), '-') role,
+    strftime(greatest(date_trunc('week', line_item_usage_start_date), date_trunc('month', line_item_usage_start_date)), '%m/%d~') wk
+    from read_parquet('{sys.argv[1]}/*.parquet')
+    where product['product_name'] like '%(Amazon Bedrock Edition)'""")
+print('Usage by role x week (USD)')
+con.sql("""with w as (pivot (select role, wk, cost from b where t = 'Usage') on wk using round(sum(cost), 2) group by role),
+    r as (select role, round(sum(cost), 2) total, round(100 * sum(cost) / sum(sum(cost)) over (), 1) pct from b where t = 'Usage' group by role)
+    select * from w join r using (role) order by total desc""").show(max_width=250)
+print('Usage by week (USD)')
+con.sql("select wk, round(sum(cost), 2) usd from b where t = 'Usage' group by wk order by wk").show()
+print('Usage by role x model (USD)')
+con.sql("pivot (select role, model, cost from b where t = 'Usage') on model using round(sum(cost), 2) group by role order by role").show(max_width=250)
+print('All line item types of the Bedrock rows (USD)')
+con.sql("select t, round(sum(cost), 2) usd from b group by t order by usd desc").show()
+PY
+rm -r "$d"
+
+$ cur_export: aws bcm-data-exports list-exports --region us-east-1 \
+        --query 'Exports[].[ExportName,ExportArn]' \
+        --output text \
+    --- --delimiter '\t' --column 2
+$ billing_period: aws bcm-data-exports get-export --region us-east-1 --export-arn "<cur_export>" \
+        --query 'Export.[DestinationConfigurations.S3Destination.S3Bucket,DestinationConfigurations.S3Destination.S3Prefix,Name]' \
+        --output text \
+    | { read -r b p n; aws s3 ls "s3://$b/$p/$n/data/"; } \
+    | sed -nE 's#.*BILLING_PERIOD=([0-9-]+)/$#\1#p' \
+    | sort -r
