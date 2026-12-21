@@ -44,6 +44,10 @@ __rayrc_main() {
         export ANTHROPIC_MODEL='global.anthropic.claude-opus-5-5[1m]'
     fi
 
+    ## claude update を、対話シェルの起動のたびに background で（__rayrc_run_async。状態は update.err / update.lock）。
+    ## 最新のときでも 0.35 s ほどかかり、毎回 3 行出すので、待たず、端末にも出さない。
+    ## claude は起動したときにも自分で更新するが、ここで先に済ませておけば、起動した時点で最新になっている
+    [[ $- == *i* ]] && __rayrc_run_async update claude update
 }
 
 __rayrc_main

@@ -45,6 +45,9 @@ __rayrc_main() {
         export CLAUDE_CODE_USE_BEDROCK=1
         export ANTHROPIC_MODEL='global.anthropic.claude-opus-5-5[1m]'
     fi
+
+    ## claude update を、対話シェルの起動のたびに background で（main.sh を参照）
+    [[ -o interactive ]] && __rayrc_run_async update claude update
 }
 
 __rayrc_main

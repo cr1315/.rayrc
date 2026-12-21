@@ -37,4 +37,7 @@ if (Get-Command claude -CommandType Application -ErrorAction SilentlyContinue) {
     $env:CLAUDE_CODE_USE_BEDROCK = '1'
     $env:ANTHROPIC_MODEL = 'global.anthropic.claude-opus-5-5[1m]'
   }
+
+  ## claude update を、起動のたびに窓の無い別プロセスで（__rayrc_run_async。状態は update.err / update.lock。main.sh を参照）
+  __rayrc_run_async update (__rayrc_resolve_exe claude) update
 }
