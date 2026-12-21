@@ -123,7 +123,7 @@ Current ①② constraints (modules named without `NN_`; check the actual order 
 | C6 | `bootstrap/prereq` < `bootstrap/mise` (①) | the mise installer needs curl, which prereq makes sure of |
 | C7 | `filesearch/fd` < `devops/netrc` (①) | netrc finds `~/.ssh/**/*.netrc` with `libs/bin/fd` (full path) at install and at every shell start |
 | C8 | `bootstrap/mise` < `claude` (①) | claude's install probes Bedrock with `mise exec aws` when no aws v2 is on hand; mise's install exports `MISE_*` for it. Not on `iac/aws`: an aws it installed earlier is used, never required |
-| C9 | `devops/netrc` < `devops/veracode` (②) | veracode's main reads the `machine api.veracode.com` entry of the `~/.netrc` that netrc's main rebuilds at every shell start |
+| C9 | `devops/netrc` < `devops/veracode` (②) | veracode's main reads the `machine api.veracode.com` entry of the `~/.netrc` that netrc's main rebuilds at every shell start. That rebuild is synchronous (from `~/.ssh` as it is); the `git pull` of `~/.ssh` and the rebuild after it run in the background, so what a pull brings reaches veracode from the next shell |
 | C2 | `shell/common` < `viewer/git` | gitstatus overwrites `PROMPT_COMMAND=smile_prompt` by assignment |
 | C3 | `viewer/git` < `viewer/atuin` | gitstatus assigns (not appends) `PROMPT_COMMAND`; if it ran after atuin, atuin's bash-preexec hook would be lost and history would stop being recorded |
 | C4 | `viewer/fzf` < `viewer/atuin` | both bind **Ctrl-R**; atuin must win |

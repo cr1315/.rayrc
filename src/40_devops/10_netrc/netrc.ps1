@@ -63,6 +63,52 @@ function __rayrc_netrc_merge {
     }
 }
 
+## __rayrc_netrc_pull: netrc.sh の __rayrc_netrc_pull と同じ規則で、~/.ssh を upstream へ fast-forward だけで追いつかせる。
+##   成功と、何もしないとき（git が無い / ~/.ssh が repo の top でない / upstream が無い）は $true。失敗は警告して $false。
+##   bash / zsh との違い:
+##     - umask は無い（新しいファイルは ~/.ssh の ACL を継ぐ）
+##     - Git Credential Manager が画面を出さないよう、GCM_INTERACTIVE=never も渡す
+##     - 環境変数はプロセス全体のものなので、終わったら元に戻す（install.ps1 は、ユーザーのセッションの中で呼ぶ）
+##     - git の出力は捨て、失敗したときの最後の 1 行だけを警告に入れる（install の出力の規約）
+function __rayrc_netrc_pull {
+    $git = __rayrc_resolve_exe git
+    if (-not $git) { return $true }
+
+    $ssh = Join-Path $HOME '.ssh'
+    $top = & $git -C $ssh rev-parse --show-toplevel 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $top) { return $true }
+    if ([IO.Path]::GetFullPath($top).TrimEnd('\', '/') -ne [IO.Path]::GetFullPath($ssh).TrimEnd('\', '/')) { return $true }
+    & $git -C $ssh rev-parse --symbolic-full-name '@{u}' *> $null
+    if ($LASTEXITCODE -ne 0) { return $true }
+
+    $sshCmd = $env:GIT_SSH_COMMAND
+    if (-not $sshCmd) { $sshCmd = & $git -C $ssh config --get core.sshCommand }
+    if ($sshCmd -or -not $env:GIT_SSH) {
+        if (-not $sshCmd) { $sshCmd = 'ssh' }
+        $sshCmd += ' -o BatchMode=yes -o ConnectTimeout=10'
+    }
+
+    $names = 'GIT_TERMINAL_PROMPT', 'GCM_INTERACTIVE', 'GIT_SSH_COMMAND'
+    $saved = @{}
+    foreach ($n in $names) { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
+    try {
+        $env:GIT_TERMINAL_PROMPT = '0'
+        $env:GCM_INTERACTIVE = 'never'
+        if ($sshCmd) { $env:GIT_SSH_COMMAND = $sshCmd }
+        $out = & $git -C $ssh fetch --quiet 2>&1
+        if ($LASTEXITCODE -eq 0) { $out = & $git -C $ssh merge --ff-only --quiet '@{u}' 2>&1 }
+        $ok = $LASTEXITCODE -eq 0
+    }
+    finally {
+        foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $saved[$n]) }
+    }
+
+    if (-not $ok) {
+        Write-Warning "[rayrc] failed to fast-forward ~/.ssh to its upstream ($(@($out)[-1])); $(Join-Path $HOME '_netrc') is built from ~/.ssh as it is"
+    }
+    $ok
+}
+
 ## __rayrc_netrc_write <Path> <Content>
 ##   中身が変わったときだけ、一時ファイルに書いて置き換える（UTF-8、BOM なし）。
 ##   同時に起動したセッションが、書きかけのファイルを読まないようにするため

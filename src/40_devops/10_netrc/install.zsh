@@ -3,6 +3,7 @@
 ## ~/.netrc を、データプレーンの netrc（${__rayrc_data_dir}/netrc）への symlink にする。
 ## このファイルは ~/.ssh 以下の *.netrc をつないだもので、main.zsh がシェルの起動のたびに作り直す（netrc.zsh）。
 ## ここでは最初の 1 回を作り、link を張るだけ:
+##   - ~/.ssh が git repo なら、先に同期で fast-forward する（__rayrc_netrc_pull。失敗しても、今の ~/.ssh で続ける）
 ##   - つないだ結果が空なら（*.netrc が無い、fd が無いなど）、~/.netrc には触れない（今の ~/.netrc を空で置き換えない）
 ##   - 既に link を張ってあれば、何もしない
 ##   - それ以外の ~/.netrc（ファイルでも、別の場所への symlink でも）は ~/.local/rayrc/backup/<data path>/.netrc へ移す。
@@ -18,9 +19,10 @@ __rayrc_install() {
     chmod 700 "${__rayrc_data_dir}" || return 8
 
     source "${__rayrc_ctl_dir}/netrc.zsh"
+    __rayrc_netrc_pull
     __rayrc_netrc_build
     local rc=$?
-    unset -f __rayrc_netrc_build
+    unset -f __rayrc_netrc_build __rayrc_netrc_pull __rayrc_netrc_refresh_async
     [[ ${rc} -eq 0 ]] || return 8
     [[ -f "${target}" ]] && { chmod 600 "${target}" || return 8; }
 
