@@ -60,7 +60,7 @@ Tip: use `/rayrc-docker-test` skill to run the above automatically.
 - **I7** Standalone scripts (shebang, not sourced) may use any extension.
 - **I8** Every dialect follows the same semantics: the facade enumerates one level (ordinal), skips `disabled`, consumes one `--filter` token per level, and descends only through an explicit group delegate `<phase>.<ext>`. bash/zsh delegates call `__rayrc_source_facade`; PowerShell delegates run a top-level `foreach` over `__rayrc_list_modules` with `__rayrc_module_enter` / `__rayrc_module_leave` (`src/core/facade.ps1`), because dot-sourcing inside a function would trap module definitions in that function's scope.
 
-- **I9** `src/core/` (no `NN_` prefix) is not a module: it is the library every entry sources first (`logger` / `facade` / `detect` / `installer`, per dialect; ps1 has `facade` / `installer`). The facade never lists it (no phase file). `libs/bin` likewise belongs to no module: the entries define and create it, and `bootstrap/path` puts it on PATH.
+- **I9** `src/core/` (no `NN_` prefix) is not a module: it is the library every entry sources first (`logger` / `facade` / `detect` / `installer` / `async`, per dialect; ps1 has `facade` / `installer` / `async`). The facade never lists it (no phase file). The one file in it that is not sourced is `async_child.ps1`: the child process `__rayrc_run_async` starts on PowerShell (no fork there). `libs/bin` likewise belongs to no module: the entries define and create it, and `bootstrap/path` puts it on PATH.
 
 Move or renumber a module with `.ci/mv_util.sh --from <module> --to <module>` (moves every dialect and the data plane together). `.ci/load_order.sh` lists the load order statically.
 

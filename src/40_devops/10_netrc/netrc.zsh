@@ -18,7 +18,7 @@
 ##   4. 中身が変わったときだけ、0600 の一時ファイルに書いて mv で置き換える
 ##      （同時に起動したシェルが、書きかけのファイルを読まないようにするため）
 ## 一時フォルダをプロセスごとに分けるのも同じ理由（tmux で pane を同時に開いたときなど）。
-## プロセスの id は $$ ではなく sysparams[pid]（zsh/system）: background の build（__rayrc_netrc_refresh_async）は
+## プロセスの id は $$ ではなく sysparams[pid]（zsh/system）: background の build（__rayrc_netrc_refresh）は
 ## subshell で、$$ が親と同じになるため。
 ## fd が無ければ、今の netrc はそのまま残す。fd は filesearch/fd が libs/bin に入れる。
 ## netrc は最初に一致した entry を使う。同じ machine が複数のファイルにあれば、先に並ぶファイルの entry が効く。
@@ -127,38 +127,14 @@ __rayrc_netrc_pull() {
     }
 }
 
-## __rayrc_netrc_refresh_async
+## __rayrc_netrc_refresh
 ##
-## __rayrc_netrc_pull → __rayrc_netrc_build を background で走らせる。シェルの起動は pull（ネットワーク）を待たない。
-##   - 前回の background が失敗していたら（refresh.err があれば）、1 行だけ警告する
-##   - ~/.ssh/.git が無ければ、ここで終わり（fork もしない）
-##   - ( ... & ) で二重に fork する: job table に載らないので、[1] <pid> / done が出ず、シェルが終わるときの HUP も送られない
-##   - stdin / stdout / stderr は端末から外す（プロンプトに割り込まないように）。出力は、失敗したときだけ refresh.err に残す。
-##     次に起動したシェルがそれを見て警告し、次に成功した background が消す
-##   - 同時に起動したシェル（tmux の pane など）の fetch / merge が .git の lock でぶつからないよう、
-##     refresh.lock（mkdir）で 1 本に絞る。取れなければ何もしない。kill されて残った lock は、10 分を過ぎたら外す
-## 呼び出し元が build を同期で済ませてから呼ぶ前提（veracode の main は、そちらの ~/.netrc を読む: C9）。
+## __rayrc_netrc_pull → __rayrc_netrc_build。main.zsh が __rayrc_run_async（core/async.zsh）で background に回す:
+## シェルの起動は pull（ネットワーク）を待たない。同時に起動したシェルの fetch / merge が .git の lock で
+## ぶつからないのも、run_async の lock で 1 本に絞られるから。
+## 呼び出し元が build を同期で済ませてから回す前提（veracode の main は、そちらの ~/.netrc を読む: C9）。
 ## ここで変わるのは pull で入ってきた分だけで、今のシェルでは、変わった後に ~/.netrc を読むコマンドから効く。
-## 同じ本文が netrc.sh にもある（プロセスの id の取り方だけが違う）。
-__rayrc_netrc_refresh_async() {
-    local err="${__rayrc_data_dir}/refresh.err"
-    local lock="${__rayrc_data_dir}/refresh.lock"
-
-    [[ -e "${err}" ]] && __rayrc_log_warn "the last background refresh of ~/.netrc failed; see ${err}"
-    [[ -e "${HOME}/.ssh/.git" ]] || return 0
-
-    (
-        (
-            [[ -n "$(find "${lock}" -prune -mmin +10 2>/dev/null)" ]] && rmdir "${lock}"
-            mkdir "${lock}" || exit 0
-            log="${err}.${sysparams[pid]}"
-            { __rayrc_netrc_pull && __rayrc_netrc_build; } >"${log}" 2>&1
-            if [[ $? -eq 0 ]]; then
-                rm -f "${err}" "${log}"
-            else
-                mv -f "${log}" "${err}"
-            fi
-            rmdir "${lock}"
-        ) </dev/null >/dev/null 2>&1 &
-    )
+## 同じ本文が netrc.sh にもある。
+__rayrc_netrc_refresh() {
+    __rayrc_netrc_pull && __rayrc_netrc_build
 }

@@ -22,7 +22,7 @@ __rayrc_install() {
     __rayrc_netrc_pull
     __rayrc_netrc_build
     local rc=$?
-    unset -f __rayrc_netrc_build __rayrc_netrc_pull __rayrc_netrc_refresh_async
+    unset -f __rayrc_netrc_build __rayrc_netrc_pull __rayrc_netrc_refresh
     [[ ${rc} -eq 0 ]] || return 8
     [[ -f "${target}" ]] && { chmod 600 "${target}" || return 8; }
 

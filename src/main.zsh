@@ -54,6 +54,7 @@ __rayrc_delegate_entry() {
     source "${__rayrc_main_dir}/core/facade.zsh"
     source "${__rayrc_main_dir}/core/detect.zsh"
     source "${__rayrc_main_dir}/core/installer.zsh"
+    source "${__rayrc_main_dir}/core/async.zsh"
 
     ## __rayrc_facts
     local __rayrc_facts_os_type
