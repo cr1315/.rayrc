@@ -31,6 +31,7 @@ param(
 # they define ends with this script, as `&` gives it its own scope.
 . "$PSScriptRoot/core/facade.ps1"
 . "$PSScriptRoot/core/installer.ps1"
+. "$PSScriptRoot/core/async.ps1"
 
 $__rayrc_main_dir = $PSScriptRoot
 $__rayrc_libs_dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'libs'

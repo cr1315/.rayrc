@@ -164,6 +164,7 @@ __rayrc_delegate_entry() {
     source "${__rayrc_main_dir}/core/facade.sh"
     source "${__rayrc_main_dir}/core/detect.sh"
     source "${__rayrc_main_dir}/core/installer.sh"
+    source "${__rayrc_main_dir}/core/async.sh"
 
     __rayrc_cleanup_legacy_ctl
 

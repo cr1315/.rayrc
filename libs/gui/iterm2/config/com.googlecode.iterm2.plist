@@ -30,6 +30,8 @@
 	<integer>128000</integer>
 	<key>AitermURL</key>
 	<string>https://api.anthropic.com/v1/messages</string>
+	<key>AllowClipboardAccess</key>
+	<true/>
 	<key>AppendToExistingDebugLog</key>
 	<false/>
 	<key>ClickToSelectCommand</key>

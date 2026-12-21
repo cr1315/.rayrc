@@ -18,15 +18,17 @@
 ##   4. 中身が変わったときだけ、0600 の一時ファイルに書いて mv で置き換える
 ##      （同時に起動したシェルが、書きかけのファイルを読まないようにするため）
 ## 一時フォルダをプロセスごとに分けるのも同じ理由（tmux で pane を同時に開いたときなど）。
+## プロセスの id は $$ ではなく BASHPID: background の build（__rayrc_netrc_refresh）は subshell で、$$ が親と同じになるため。
 ## fd が無ければ、今の netrc はそのまま残す。fd は filesearch/fd が libs/bin に入れる。
 ## netrc は最初に一致した entry を使う。同じ machine が複数のファイルにあれば、先に並ぶファイルの entry が効く。
-## 同じ本文が netrc.zsh にもある（glob の書き方だけが違う）。
+## 同じ本文が netrc.zsh にもある（glob の書き方と、プロセスの id の取り方だけが違う）。
 __rayrc_netrc_build() {
     local LC_ALL=C
     local out="${__rayrc_data_dir}/netrc"
     local fd="${__rayrc_bin_dir}/fd"
     local ssh="${HOME}/.ssh"
-    local tmp="${__rayrc_data_dir}/tmp.$$"
+    local pid="${BASHPID}"
+    local tmp="${__rayrc_data_dir}/tmp.${pid}"
     local bar="#######################################################################"
 
     [[ -x "${fd}" ]] || {
@@ -81,9 +83,56 @@ __rayrc_netrc_build() {
         [[ -z "${merged}" ]] && return 0
     fi
 
-    (umask 077 && printf '%s' "${merged}" >"${out}.$$" && mv -f "${out}.$$" "${out}") || {
-        rm -f "${out}.$$"
+    (umask 077 && printf '%s' "${merged}" >"${out}.${pid}" && mv -f "${out}.${pid}" "${out}") || {
+        rm -f "${out}.${pid}"
         __rayrc_log_warn "failed to write ${out}"
         return 8
     }
+}
+
+## __rayrc_netrc_pull
+##
+## build の前提は ~/.ssh が最新であること。~/.ssh が git repo なら、upstream へ fast-forward だけで追いつく。
+##   - 何もせずに 0: git が無い / ~/.ssh が repo の top でない（$HOME など、親の repo の中にあるだけ） / upstream が無い
+##   - git fetch のあと git merge --ff-only @{u}。pull を使わないのは、pull.rebase などの設定で振る舞いを変えないため。
+##     ff できない（手元にしか無い commit と分かれた、作業中の変更とぶつかる）なら、何も変えずに警告して 8
+##   - 端末には何も聞かない: background でも controlling tty は残るので、ssh は /dev/tty で passphrase や host key を聞いてくる。
+##     ssh には -o BatchMode=yes を足して、聞く代わりに失敗させる。GIT_SSH_COMMAND か core.sshCommand があれば、その後ろに足す
+##     （GIT_SSH だけなら、後ろに足せないので触らない）。https の remote には GIT_TERMINAL_PROMPT=0
+##   - umask 077: pull で増えたり書き換わったりしたファイルを 0600 にする
+##     （git が持つのは実行 bit だけなので、既定の umask 022 では鍵も *.netrc も 0644 で書かれる）
+## 同じ本文が netrc.zsh にもある。
+__rayrc_netrc_pull() {
+    local ssh="${HOME}/.ssh"
+
+    command -v git >/dev/null 2>&1 || return 0
+    local top
+    top="$(git -C "${ssh}" rev-parse --show-toplevel 2>/dev/null)" || return 0
+    [[ "${top}" -ef "${ssh}" ]] || return 0
+    git -C "${ssh}" rev-parse --symbolic-full-name '@{u}' >/dev/null 2>&1 || return 0
+
+    local ssh_cmd="${GIT_SSH_COMMAND:-$(git -C "${ssh}" config --get core.sshCommand)}"
+    [[ -n "${ssh_cmd}" || -z "${GIT_SSH-}" ]] && ssh_cmd="${ssh_cmd:-ssh} -o BatchMode=yes -o ConnectTimeout=10"
+
+    (
+        umask 077
+        export GIT_TERMINAL_PROMPT=0
+        [[ -n "${ssh_cmd}" ]] && export GIT_SSH_COMMAND="${ssh_cmd}"
+        git -C "${ssh}" fetch --quiet && git -C "${ssh}" merge --ff-only --quiet '@{u}'
+    ) </dev/null || {
+        __rayrc_log_warn "failed to fast-forward ~/.ssh to its upstream; ~/.netrc is built from ~/.ssh as it is"
+        return 8
+    }
+}
+
+## __rayrc_netrc_refresh
+##
+## __rayrc_netrc_pull → __rayrc_netrc_build。main.sh が __rayrc_run_async（core/async.sh）で background に回す:
+## シェルの起動は pull（ネットワーク）を待たない。同時に起動したシェルの fetch / merge が .git の lock で
+## ぶつからないのも、run_async の lock で 1 本に絞られるから。
+## 呼び出し元が build を同期で済ませてから回す前提（veracode の main は、そちらの ~/.netrc を読む: C9）。
+## ここで変わるのは pull で入ってきた分だけで、今のシェルでは、変わった後に ~/.netrc を読むコマンドから効く。
+## 同じ本文が netrc.zsh にもある。
+__rayrc_netrc_refresh() {
+    __rayrc_netrc_pull && __rayrc_netrc_build
 }

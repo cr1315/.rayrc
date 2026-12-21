@@ -7,6 +7,8 @@
 ## 元の _netrc の中身は、結合に含めない（今のところ）。
 ## ps1 の uninstall はまだ無い。戻すときは、退避した _netrc を手で戻し、data dir の managed を消す。
 . "$PSScriptRoot\netrc.ps1"
+## ~/.ssh が git repo なら、先に同期で fast-forward する（失敗しても、今の ~/.ssh で続ける）
+$null = __rayrc_netrc_pull
 $__rayrc_netrc_merged = __rayrc_netrc_merge
 if ([string]::IsNullOrEmpty($__rayrc_netrc_merged)) { return }
 

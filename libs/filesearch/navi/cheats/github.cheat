@@ -1,0 +1,74 @@
+% github
+
+; GitHub の REST API。認証は ~/.netrc（machine api.github.com login <ユーザー> password <トークン>）。curl --netrc で読むだけ。
+; workflow の enable / disable / dispatch には、トークンに repo と workflow の scope が要る。
+; 書き込むチート（説明に (write) と書いたもの）は、送る前に対象を見直す。成功は 204。
+; 複数行のコマンドでは、行頭に # を置かない（navi が次のチートの説明と読む）。$ の変数は、行末の \ でだけ継続できる。
+
+; run の一覧から選ぶ。列：ID、workflow、branch、commit、event、状態、作成時刻（UTC）。
+; job が 0 個のまま queued の run は、GitHub 側で止まっている。cancel も削除も通らないので、放って新しく dispatch する。
+# Show a recent workflow run and its jobs
+curl -sS --netrc -H "Accept: application/vnd.github+json" "https://api.github.com/repos/<repo>/actions/runs/<run_id>" \
+    | python3 -I -c '
+import json, sys
+r = json.load(sys.stdin)
+print(r["name"], r["html_url"])
+print("branch :", r["head_branch"], r["head_sha"][:9], "| event:", r["event"], "| attempt:", r["run_attempt"])
+print("status :", r["status"], r["conclusion"] or "", "| created:", r["created_at"], "| updated:", r["updated_at"])
+'
+curl -sS --netrc -H "Accept: application/vnd.github+json" "https://api.github.com/repos/<repo>/actions/runs/<run_id>/jobs?per_page=100" \
+    | python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+print("jobs   :", d["total_count"])
+for j in d["jobs"]:
+    print("", j["status"], j["conclusion"] or "-", j["name"], sep="\t")
+'
+
+; 止まっている（disabled_manually など、active 以外の）workflow から選ぶ。
+# (write) Enable a disabled workflow
+curl -sS --netrc -X PUT -H "Accept: application/vnd.github+json" -o /dev/null -w "%{http_code}\n" \
+    "https://api.github.com/repos/<repo>/actions/workflows/<inactive_workflow>/enable"
+
+; active の workflow から選ぶ。
+# (write) Disable an active workflow
+curl -sS --netrc -X PUT -H "Accept: application/vnd.github+json" -o /dev/null -w "%{http_code}\n" \
+    "https://api.github.com/repos/<repo>/actions/workflows/<active_workflow>/disable"
+
+; active の workflow を、最後に run があった順に出す。ref は repo の default branch。inputs は渡さない。
+; on: workflow_dispatch の無い workflow は 422 で断られる。
+# (write) Dispatch a workflow on the default branch
+ref="$(curl -sS --netrc "https://api.github.com/repos/<repo>" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["default_branch"])')"
+python3 -I -c 'import json, sys; print(json.dumps({"ref": sys.argv[1]}))' "$ref" \
+    | curl -sS --netrc -X POST -H "Accept: application/vnd.github+json" --data @- -w "%{http_code}\n" \
+        "https://api.github.com/repos/<repo>/actions/workflows/<recent_workflow>/dispatches"
+
+$ repo: curl -sS --netrc "https://api.github.com/user/repos?sort=pushed&per_page=50" \
+    | python3 -I -c 'import json, sys; \
+        [print(r["full_name"], r["description"] or "", sep="\t") for r in json.load(sys.stdin)]' \
+    --- --delimiter '\t' --column 1
+$ run_id: curl -sS --netrc "https://api.github.com/repos/<repo>/actions/runs?per_page=30" \
+    | python3 -I -c 'import json, sys; \
+        [print(r["id"], r["name"], r["head_branch"], r["head_sha"][:9], r["event"], \
+            r["conclusion"] or r["status"], r["created_at"], sep="\t") \
+            for r in json.load(sys.stdin)["workflow_runs"]]' \
+    --- --delimiter '\t' --column 1
+$ inactive_workflow: curl -sS --netrc "https://api.github.com/repos/<repo>/actions/workflows?per_page=100" \
+    | python3 -I -c 'import json, sys; \
+        [print(w["id"], w["name"], w["path"], w["state"], sep="\t") \
+            for w in json.load(sys.stdin)["workflows"] if w["state"] != "active"]' \
+    --- --delimiter '\t' --column 1
+$ active_workflow: curl -sS --netrc "https://api.github.com/repos/<repo>/actions/workflows?per_page=100" \
+    | python3 -I -c 'import json, sys; \
+        [print(w["id"], w["name"], w["path"], sep="\t") \
+            for w in json.load(sys.stdin)["workflows"] if w["state"] == "active"]' \
+    --- --delimiter '\t' --column 1
+$ recent_workflow: python3 -I -c 'import json, sys; \
+        workflows = [w for w in json.load(open(sys.argv[1]))["workflows"] if w["state"] == "active"]; \
+        last = {}; \
+        [last.setdefault(r["workflow_id"], r["created_at"]) for r in json.load(open(sys.argv[2]))["workflow_runs"]]; \
+        workflows.sort(key=lambda w: last.get(w["id"], ""), reverse=True); \
+        [print(w["id"], w["name"], w["path"], last.get(w["id"], "-"), sep="\t") for w in workflows]' \
+        <(curl -sS --netrc "https://api.github.com/repos/<repo>/actions/workflows?per_page=100") \
+        <(curl -sS --netrc "https://api.github.com/repos/<repo>/actions/runs?per_page=100") \
+    --- --delimiter '\t' --column 1

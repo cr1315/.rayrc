@@ -15,6 +15,7 @@
 #     （$IsWindows は Windows PowerShell 5.1 では未定義）
 . "$PSScriptRoot/core/facade.ps1"
 . "$PSScriptRoot/core/installer.ps1"
+. "$PSScriptRoot/core/async.ps1"
 
 $__rayrc_main_dir = $PSScriptRoot
 $__rayrc_libs_dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'libs'
