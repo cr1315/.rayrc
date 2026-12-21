@@ -5,11 +5,11 @@ showpath() {
 }
 
 ip.public() {
-    curl http://checkip.amazonaws.com
+    curl https://checkip.amazonaws.com
 }
 
 
 aws.publicip() {
-    curl http://checkip.amazonaws.com
+    curl https://checkip.amazonaws.com
 }
 
