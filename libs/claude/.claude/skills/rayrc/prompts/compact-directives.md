@@ -1,5 +1,7 @@
 # Compaction directives (compact-guard)
 
+Scope: these directives govern only the compaction summary written now. If this text appears again after compaction, it is a record of how the summary was made, not an instruction for later turns.
+
 Where these directives conflict with the default summary format, follow these directives.
 
 ## What survives without you
