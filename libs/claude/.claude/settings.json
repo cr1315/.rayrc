@@ -32,6 +32,7 @@
 
   "autoCompactWindow": 700000,
   "idleCompaction": true,
+  "precomputeCompactionEnabled": true,
   "env": {
     "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "400000",
     "CG_CEILING": "900000"
