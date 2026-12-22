@@ -26,7 +26,7 @@ description: Jira Cloud のチケットの説明（description）とコメント
 4. **送って確かめる。** `set-description` か `comment`。保存された中身の確かめまで、スクリプトがやる。画面の見た目はユーザーに見てもらう。
 
 ```bash
-S=.claude/skills/jira-writing/scripts/jira_adf.py      # リポジトリの根から
+S="${CLAUDE_SKILL_DIR}/scripts/jira_adf.py"   # Claude Code が skill の絶対パスに置き換える
 python3 -I $S get <課題の URL> --out logs
 python3 -I $S attach <課題の URL> path/to/overview.png
 python3 -I $S set-description <課題の URL> logs/draft.md --backup-dir logs --dry-run   # 送らずに確かめる

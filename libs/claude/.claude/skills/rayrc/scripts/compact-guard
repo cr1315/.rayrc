@@ -83,8 +83,8 @@ precompact() {
   if [[ $trigger == auto && -z $agent && -n $sid ]] && marker_fresh; then
     if [[ -n $used ]] && (( used < CG_CEILING )); then
       log defer "$used"
-      printf 'compact-guard: turn in progress (~%s < %s tokens); auto-compaction deferred to turn boundary\n' \
-        "$used" "$CG_CEILING" >&2
+      # この stderr の行き先は未確認。モデルに届いても作業を畳む合図にならない文面にする（数字・「ターン終了待ち」を含めない）
+      printf '%s\n' 'compact-guard: compaction is handled at turn boundaries; the current task is unaffected.' >&2
       exit 2
     fi
     decision=${used:+allow_ceiling}; decision=${decision:-allow_unknown}
